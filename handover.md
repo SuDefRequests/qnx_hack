@@ -1,5 +1,7 @@
 # Handover
 
+> **Historical (Studio-only phase).** This note describes the Studio slice before the QNX runtime, host API and live integration existed. For the current system see [README.md](README.md) and [docs/PROGRESS.md](docs/PROGRESS.md).
+
 **AION Studio** - the web front-end of AION, a robotics engineering workbench built for the QNX Global Hackathon 2026 (Developer Tooling & Host Tools). Branch: `feat/studio`. Nothing is committed yet.
 
 Tagline: *Compile reality. Debug time.*

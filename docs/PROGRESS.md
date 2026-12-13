@@ -1,6 +1,6 @@
 # AION progress
 
-Branch `feat/studio-dev`. Updated 2026-12-14, 00:10 IST.
+Branch `feat/studio-dev`. Updated 2026-12-14, 00:40 IST.
 
 ## Completed
 
@@ -162,7 +162,11 @@ Branch `feat/studio-dev`. Updated 2026-12-14, 00:10 IST.
 
 ## Not done yet
 
-- **Step 6:** LICENSE (team to confirm Apache-2.0), README, video, Devpost.
+**Step 6: release (in progress)**
+- LICENSE: Apache-2.0, approved by the team on 2026-12-14. Added the canonical text from apache.org, plus a `NOTICE` stating that no QNX software is included. `"license": "Apache-2.0"` is set in every package.
+- README rewritten for the integrated system: what works (with evidence links), how it works, local and live quick starts, experiments, limits, layout.
+- `PRODUCT.md`'s FastAPI note is corrected (the route set is implemented in Node). `handover.md` is marked historical.
+- Branch `feat/studio-dev` pushed to `origin`.
 - The live browser checks in Step 4 used a throwaway script that is not in the repo. The Studio unit tests cover the client and loader, but not the views.
 
 ## Blockers
@@ -184,11 +188,10 @@ Branch `feat/studio-dev`. Updated 2026-12-14, 00:10 IST.
 
 ## Next task
 
-Step 6, the release:
+Finish Step 6:
 
-- LICENSE, after the team confirms Apache-2.0.
-- README covering what AION is, quick start, architecture, reproduction and limits.
 - Demo video.
 - Devpost entry.
+- Pull request `feat/studio-dev` → `main`.
 
-Team decisions are needed on the license, on pushing `feat/studio-dev`, and on who submits.
+The team will name who records the video and who submits on Devpost.

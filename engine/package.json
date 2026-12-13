@@ -2,6 +2,7 @@
   "name": "@aion/engine",
   "version": "0.2.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "AION machine compiler, policy model, wire codec, simulator, trace, replay and fork",
   "exports": {

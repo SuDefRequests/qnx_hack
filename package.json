@@ -1,6 +1,7 @@
 {
   "name": "aion",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "AION - compile reality, debug time. Machine dependency compiler, QNX-native policy runtime and causal time debugger.",
   "workspaces": [

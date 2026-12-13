@@ -2,6 +2,7 @@
   "name": "@aion/host",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "AION host orchestrator: QNX bridge client, run orchestration, API",
   "scripts": {

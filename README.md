@@ -1,95 +1,146 @@
-# AION Studio
+# AION
 
 **Compile reality. Debug time.**
 
-Front-end of AION, a robotics engineering workbench for the QNX Global Hackathon 2026 (Developer Tooling & Host Tools). AION turns a declarative machine description into runnable capability policies, executes them on QNX, and lets engineers investigate recorded failures through a timeline, a causal chain, replay and counterfactual forks.
+AION is a developer tool for QNX. You describe a machine in a small YAML spec: its components, how fresh each one's data must be, and which capabilities depend on which. AION compiles that spec into a C++ safety policy, runs the policy natively on QNX 8.0 behind QNX message passing, and records every control tick. You can then replay any run exactly on QNX, or fork it at any tick with a different fault and compare the outcomes in a browser-based workbench.
 
-This repository is the **Studio** slice: a production-shaped React application wired to a deterministic in-browser implementation of the machine compiler, the policy evaluator, the plant model, the trace recorder, replay and fork. It is built so the mock data source can be replaced by the FastAPI + QNX runtime without changing the views.
+It was built for the QNX Global Hackathon 2026 (Developer Tooling & Host Tools).
 
-## Status
+## What works
 
-| Area | State |
-|---|---|
-| Machine DSL (YAML) + strict validation | Real, in the browser (`src/engine/compile.ts`) |
-| Stable node ordering, topological sort, cycle detection | Real |
-| C++ `capabilities.hpp` / `graph.json` / `manifest.json` / `generated_tests.cpp` generation | Real (generated, **not compiled**) |
-| SHA-256 canonical spec hash | Real |
-| Policy evaluation (`all_of` / `any_of`, freshness) | Real, shared by every view |
-| Deterministic plant, fault injection, trace, events, checkpoints | Real (`src/engine/sim.ts`) |
-| Recorded-input replay | Real (normalized tuple comparison) |
-| Counterfactual fork from a checkpoint | Real |
-| Causal failure chain from parent evidence | Real |
-| QNX supervisor/bridge, native IPC, q++ build, deployment | **Not in this slice** - needs a QNX 8.0 host and guest |
-| Live telemetry | **Not in this slice** - no target attached |
+Every row below runs end to end on a QNX 8.0 x86_64 guest (VMware) driven from a Windows 11 host. The evidence is linked.
 
-The UI labels all of this: simulated data is marked, the QNX runtime shows as offline, generated artifacts are never presented as a built binary.
+| Area | State | Evidence |
+|---|---|---|
+| YAML machine spec → validated dependency graph → generated C++ policy, truth-table tests, graph and spec hash | Working | `npm run compile:spec`, `npm run check:generated` |
+| Native QNX runtime: `aion_supervisor` (`name_attach`/`MsgReceive`, generated policy, `ClockCycles` timing) and `aion_bridge` (TCP ↔ `MsgSend` under a 20 ms `TimerTimeout`) | Working on QNX 8.0 | [first run](docs/evidence/2026-12-13-first-qnx-run.md), [closed loop](docs/evidence/2026-12-13-qnx-closed-loop.md) |
+| Closed loop: plant model on the host, every policy decision made on QNX, every reply validated, fail-safe on any error | Working | [closed loop](docs/evidence/2026-12-13-qnx-closed-loop.md) |
+| Host API: runs on QNX, live fault injection, stop, replay, fork, WebSocket telemetry, JSONL run store | Working | [host API](docs/evidence/2026-12-13-host-api-live.md) |
+| Studio: Overview, Machine Builder, Compiler, Digital Twin, Time Debugger and Experiment Lab, live against QNX | Working | [Studio live](docs/evidence/2026-12-13-studio-live.md) |
+| Experiments E01–E08: fault detection, replay, fork, IPC benchmark, robustness, reproducible build | All pass | [results](docs/evidence/2026-12-13-experiments.md) |
 
-## Quick start
+Without a QNX guest, Studio runs in local mode on the same engine, and every run is labelled `SIMULATED`. Only runs whose policy replies came from the QNX guest are labelled `LIVE_QNX`.
+
+## How it works
+
+```
+ Windows host                                              QNX 8.0 guest (VM)
+ ┌───────────────────────────────────────────┐            ┌──────────────────────────────┐
+ │ Studio (React, :5173)                     │            │ aion_bridge (tcp/7070)       │
+ │   ▲ REST + WebSocket                      │  STEP/OK   │   │ MsgSend, 20 ms timeout   │
+ │ Host API (Node, :8000) ───────────────────┼───────────►│   ▼                          │
+ │   uses @aion/engine: plant model, replay, │   lines    │ aion_supervisor              │
+ │   fork, compiler, wire codec              │            │   generated evaluate()       │
+ │                                           │            │   spec hash must match       │
+ │ q++ (QNX SDP 8.0) build ─ deploy over SSH ┼───────────►│ /tmp/aion                    │
+ └───────────────────────────────────────────┘            └──────────────────────────────┘
+```
+
+Each 20 ms tick goes through these steps:
+
+1. The plant model reports when each component last delivered a valid sample, plus the planner's proposed speed.
+2. The host sends `STEP <id> <tick> <valid_mask> <last sample ticks…> <proposed_mm_s>` to the bridge.
+3. The bridge forwards a fixed-size request to the supervisor with `MsgSend`.
+4. The supervisor evaluates the generated policy:
+   - a component is available if its sample is valid and no older than its `max_age_ticks`;
+   - capabilities follow their `all_of`/`any_of` rules;
+   - motion requires the `control.requires` capability, and otherwise the target speed is 0.
+5. The host validates the reply (id, tick, mask bits, range) and checks it against its own model (the shadow check). Only then does it apply the reply to the plant.
+6. The tick is recorded and streamed to Studio.
+
+Failures always end in a zero command:
+
+- An `ERR` reply gives a zero command.
+- A lost link freezes the plant and ends the run as `FAILED`.
+
+The wire protocol is specified in [contracts/wire.md](contracts/wire.md).
+
+The example machine is [specifications/warehouse_bot.yaml](specifications/warehouse_bot.yaml):
+
+- **Components:** LiDAR, IMU, motor, battery, planner.
+- **Capabilities:** `localization` (LiDAR + IMU), `locomotion` (motor + battery), and `navigation` (both of those + planner).
+- **Control:** motion requires `navigation`, capped at 800 mm/s.
+
+## Quick start: local mode (no QNX needed)
+
+Requires Node.js 22.18 or later. Development used Node 26.
 
 ```bash
-cd studio
 npm install
-npm run dev          # http://127.0.0.1:5173
+npm run dev          # Studio at http://127.0.0.1:5173, local engine, runs labelled SIMULATED
+npm test             # engine, host and Studio tests
+npm run typecheck
 ```
 
-Requires Node.js 22+ (developed on Node 24).
+## Quick start: live on QNX
+
+You need:
+
+- **QNX SDP 8.0**, obtained separately under QNX's license; it is not part of this repository. `scripts\build_qnx.bat` looks for it in `QNX_SDP` (default `D:\QNXHACKS`).
+- **A QNX 8.0 x86_64 target with root SSH by key.** We built a VMware image with the SDP's `mkqnximage`:
+  ```bash
+  mkqnximage --type=vmware --arch=x86_64 --cpu=2 --ram=2G --ip=dhcp --ssh-ident=<your public key> --noprompt --run
+  ```
+  Under Hyper-V, set `vhv.enable = "FALSE"` in the generated `.vmx`.
+- **Git Bash** for the shell scripts. They read `AION_QNX_HOST` (default `192.168.91.128`) and `AION_QNX_KEY` (default `~/.ssh/aion_qnx_ed25519`).
+
+Then run:
 
 ```bash
-npm run build        # type-check + production bundle
-npm test             # engine tests (compiler, fault semantics, replay, fork)
-npm run lint         # oxlint
+npm run compile:spec                         # spec → generated/ (already committed; regenerate after edits)
+scripts\build_qnx.bat                        # q++: aion_supervisor, aion_bridge, policy_tests, policy_bench
+bash scripts/qnx_start.sh --deploy           # copy to /tmp/aion on the target, start supervisor and bridge
+bash scripts/qnx_ssh.sh deploy build/policy_tests && bash scripts/qnx_ssh.sh run /tmp/aion/policy_tests
+npm run serve                                # host API on http://127.0.0.1:8000
+npm run dev:live                             # Studio against the host API
 ```
+
+`npm run qnx:run` is the command-line vertical slice. It runs the nominal case and the four fault scenarios on the guest, replays and forks the LiDAR run, and compares every tick with the host model, all without Studio.
+
+## Experiments
+
+```bash
+npm run experiments -- --out benchmarks/results/<date>         # E01–E07
+npm run experiments:e08 -- benchmarks/results/<date>           # E08: fresh clone → build → deploy → reproduce E02
+```
+
+Official results from 2026-12-13 ([full report](docs/evidence/2026-12-13-experiments.md), [method](benchmarks/README.md)):
+
+| Experiment | Result |
+|---|---|
+| E01 nominal | All 8 nodes available on 396/396 ticks; goal reached |
+| E02 LiDAR dropout / IMU stale | Detected at tick 205 / 203, exactly fault start + `max_age_ticks`; zero target; restored after the window |
+| E03 motor unavailable / planner delay | Revoked at 200 / 202; zero target; plant decelerates |
+| E04 replay | 0 mismatches in 493 ticks, on QNX and on the host model |
+| E05 fork | Earlier repair: 6,000 vs 4,728 mm at tick 412; stop 1,900 → 500 ms |
+| E06 IPC benchmark | 23,000 samples, 0 timeouts or errors; p50 2.66 µs back-to-back, 36.8 µs at a 20 ms pace |
+| E07 robustness | Supervisor killed, bridge killed, or link cut: a zero command every time, and no stale command applied |
+| E08 reproducibility | Fresh clone regenerates identical code; E02 reproduced tick for tick |
+
+## Limits
+
+- Timing comes from a 2-vCPU QNX VM on VMware on a Windows laptop. It is not a hard real-time result, and no comparison with another OS was made.
+- The robot is a plant model. Nothing has been tested on real hardware, and nothing is safety-certified.
+- The bridge serves one host at a time, and the newest connection wins.
+- Studio's views have no automated UI tests; its API client and loader do.
 
 ## Repository layout
 
 ```
-qnx_hack/
-  DESIGN.md              design system and tokens for Studio
-  PRODUCT.md             durable product truth
-  studio/                React + TypeScript + Vite application
-    src/
-      engine/            machine spec, compiler, evaluator, plant, simulation, replay
-      data/workspace.ts  demo workspace: compiled spec + recorded runs
-      app/               workspace provider
-      components/        shell, capability graph, twin, YAML editor, UI primitives
-      views/             Overview, MachineBuilder, Compiler, DigitalTwin, TimeDebugger, ExperimentLab
-      styles/            tokens, shell, components, views
-      lib/run.ts         trace lookups and formatting
+specifications/   machine specs (YAML)
+engine/           @aion/engine: compiler, policy model, plant, scenarios, wire codec, replay, fork
+generated/        compiler output: capabilities.hpp, generated_tests.cpp, graph.json, manifest.json
+runtime/          QNX C++: supervisor.cpp, bridge.cpp, include/protocol.hpp, bench/, smoke/
+host/             host API server, QNX link, orchestrator, run store, CLIs (serve, qnx-run, experiments)
+studio/           React + Vite workbench
+contracts/        wire protocol
+scripts/          build_qnx.bat, qnx_ssh.sh, qnx_start.sh, e08_reproduce.sh
+benchmarks/       experiment method and results
+docs/             PROGRESS.md and dated evidence
 ```
 
-## The six views
+Design documents: [PRODUCT.md](PRODUCT.md), [DESIGN.md](DESIGN.md) (Studio design system), [DESIGN_new.md](DESIGN_new.md).
 
-- **Overview** - robot health, capability graph, twin preview, recent runs, revoked windows, runtime link.
-- **Machine Builder** - component/capability model, dependency graph, node properties, editable YAML definition with diagnostics.
-- **Compiler** - YAML source, validation summary, generated artifacts (view/copy/download), and the honest build/deploy pipeline state.
-- **Digital Twin** - play/scrub a recorded run through the aisle plant, with component ages, capability chips, event feed and transitions.
-- **Time Debugger** - multi-track timeline, causal failure chain with parent event IDs, state inspector, event log, replay and fork comparison.
-- **Experiment Lab** - inject a fault, run it, fork a mitigation, and compare progress and outcomes in a chart and computed findings.
+## License
 
-## Architecture notes
-
-- **Frozen contracts** follow the AION handbook: 20 ms logical steps, integer ticks and mm/s, `enum Node` ordering (components alphabetical, then capabilities in topological order), `uint64` masks, request/reply ABI, `HELLO/STEP/OK/ERR/QUIT` wire protocol and the FastAPI route set.
-- The evaluator mirrors the generated C++ rule-for-rule, so a change in the graph changes behaviour in every view at once.
-- All demo numbers are produced by running the engine at boot: plant positions, ages, masks, revocations, stop windows, detection delay and percentiles. Nothing is a hand-written dashboard value.
-- Host-measured policy evaluation timings are labelled as such; guest IPC timing is absent, not faked, because there is no guest.
-- Recorded runs are immutable: editing the specification in the Compiler does not rewrite them, and the UI says so when the hashes diverge.
-
-## Next integration steps
-
-1. Replace `src/data/workspace.ts` with a typed client for the FastAPI endpoints (`/compile`, `/graph`, `/runtime/status`, `/runs`, `/runs/{id}/events`, `/runs/{id}/states`, `/runs/{id}/replay`, `/runs/{id}/fork`, `WS /telemetry`).
-2. Point the Compiler's build/deploy panel at the real QNX host workflow (q++ build, explicit deploy, hash verification on reconnect).
-3. Feed live guest replies into the same `MachineRun` shape so the Twin and Debugger switch from `SIMULATED` to `LIVE_QNX` without view changes.
-4. Record E01–E08 experiments and replace host-measured policy timings with guest benchmark evidence.
-
-## Design system
-
-The Studio uses one light design system: Source Serif 4 for display, Inter for UI, JetBrains Mono for code and masks, with every colour, type size, radius and spacing step defined in `studio/src/styles/tokens.css`. The shared components (`Shell`, `PageHeader`, `Panel`, `DataTable`, `Chip`, `Button`, plus the form and timeline primitives) live in `studio/src/components/`. Status colour is always paired with an icon or a word: blue = action/active, green = OK, amber = warning, red = fault/revoked, grey = neutral/offline.
-
-## Documentation
-
-- `PRODUCT.md` - users, purpose, constraints, principles.
-- `DESIGN.md` - the implemented Studio design system and tokens.
-- `DESIGN_new.md` - the team lead's per-screen design brief this restyle follows.
-- `docs/token-audit.md` - hardcoded-value audit and migration status.
-- The distilled engineering brief lives outside this repo at `AION_engineering_summary.md` (from the team handbook).
-
+Licensed under the Apache License, Version 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). This repository contains no QNX software. QNX is a trademark of BlackBerry Limited, and this project is not affiliated with or endorsed by BlackBerry or QNX.
