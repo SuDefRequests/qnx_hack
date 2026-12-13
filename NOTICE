@@ -1,0 +1,10 @@
+AION
+Copyright 2026 The AION contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository does not include the QNX Software Development Platform, QNX
+target images, or any other QNX software. Building the QNX runtime requires a
+separately obtained QNX SDP 8.0 installation under its own license terms.
+QNX is a trademark of BlackBerry Limited; this project is not affiliated with or
+endorsed by BlackBerry or QNX.

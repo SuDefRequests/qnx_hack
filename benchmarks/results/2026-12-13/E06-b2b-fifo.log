@@ -1,0 +1,7 @@
+$ cd /tmp/aion && ./policy_bench -n 10000 -w 1000 -p 30 -o /tmp/aion/e06-b2b-fifo.csv
+env sysname=QNX release=8.0.0 machine=x86pc nodename=aion-qnx cpus=2 cycles_per_sec=2304002000
+config count=10000 warmup=1000 delay_us=0 sched=SCHED_FIFO prio=30 budget_ns=20000000 timeout_ns=20000000
+supervisor pid=4718616 spec=62c9be7f2f51
+result samples=10000 timeouts=0 errors=0 wrong_replies=0 deadline_misses=0
+rtt_us n=10000 min=2.647 p50=3.434 p95=35.836 p99=71.190 max=515.457 mean=7.006
+eval_us n=10000 min=0.020 p50=0.032 p95=0.048 p99=0.098 max=0.455 mean=0.034

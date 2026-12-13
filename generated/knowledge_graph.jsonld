@@ -1,0 +1,127 @@
+{
+  "@context": {
+    "aion": "urn:aion:ontology:core:",
+    "m": "urn:aion:machine:warehouse_bot:"
+  },
+  "@id": "urn:aion:machine:warehouse_bot",
+  "aion:conformsTo": {
+    "@id": "urn:aion:ontology:core"
+  },
+  "aion:ontologyVersion": "1.0.0",
+  "aion:specHash": "9c466d44b5ecc4d86b6d6e6b78c062d9d5c521d734e1ca1d7567ba908a02b3b9",
+  "aion:stepMs": 20,
+  "@graph": [
+    {
+      "@id": "m:battery",
+      "@type": "aion:PowerSource",
+      "aion:max_age_ticks": 10,
+      "aion:provides": [
+        {
+          "@id": "m:drive_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:bumper",
+      "@type": "aion:Sensor",
+      "aion:max_age_ticks": 5
+    },
+    {
+      "@id": "m:imu",
+      "@type": "aion:Sensor",
+      "aion:max_age_ticks": 3
+    },
+    {
+      "@id": "m:lidar",
+      "@type": "aion:Sensor",
+      "aion:max_age_ticks": 5
+    },
+    {
+      "@id": "m:motor",
+      "@type": "aion:Actuator",
+      "aion:max_age_ticks": 5,
+      "aion:consumes": [
+        {
+          "@id": "m:drive_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:planner",
+      "@type": "aion:Service",
+      "aion:max_age_ticks": 2
+    },
+    {
+      "@id": "m:drive_power",
+      "@type": "aion:ElectricalPower"
+    },
+    {
+      "@id": "m:collision_guard",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:bumper"
+        }
+      ]
+    },
+    {
+      "@id": "m:localization",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:imu"
+        },
+        {
+          "@id": "m:lidar"
+        }
+      ]
+    },
+    {
+      "@id": "m:locomotion",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:motor"
+        }
+      ]
+    },
+    {
+      "@id": "m:navigation",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:localization"
+        },
+        {
+          "@id": "m:locomotion"
+        },
+        {
+          "@id": "m:planner"
+        }
+      ]
+    },
+    {
+      "@id": "m:control",
+      "@type": "aion:ControlLaw",
+      "aion:gate": {
+        "@id": "m:navigation"
+      },
+      "aion:onLoss": {
+        "@id": "aion:zero_velocity_target"
+      },
+      "aion:maxSpeedMmS": 800,
+      "aion:ipcTimeoutMs": 20,
+      "aion:degraded": [
+        {
+          "aion:whenLost": {
+            "@id": "m:collision_guard"
+          },
+          "aion:action": {
+            "@id": "aion:speed_limit"
+          },
+          "aion:speed_limit_mm_s": 300
+        }
+      ]
+    }
+  ]
+}

@@ -1,16 +1,21 @@
 {
   "name": "studio",
   "private": true,
+  "license": "Apache-2.0",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "vitest run",
-    "preview": "vite preview"
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -b",
+    "preview": "vite preview",
+    "dev:live": "vite --mode live",
+    "build:live": "tsc -b && vite build --mode live"
   },
   "dependencies": {
+    "@aion/engine": "*",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/source-serif-4": "^5.3.2",
@@ -19,8 +24,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "recharts": "^3.11.3",
-    "yaml": "^2.9.1"
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

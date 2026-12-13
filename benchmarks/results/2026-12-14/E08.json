@@ -1,0 +1,12 @@
+{
+  "commit": "a7e87172ed02f3cb16d534e6d5236481388eefe3",
+  "build_id": "qnx800-x86_64-a7e87172ed",
+  "regenerated_artifacts": "identical",
+  "e02_pass_in_clone": true,
+  "guest_revocation_tick": 205,
+  "reference_ticks": 493,
+  "reproduced_ticks": 493,
+  "tuple_mismatches": 0,
+  "first_mismatch_row": null,
+  "pass": true
+}

@@ -1,0 +1,354 @@
+{
+  "schema_version": 2,
+  "spec_hash": "9c466d44b5ecc4d86b6d6e6b78c062d9d5c521d734e1ca1d7567ba908a02b3b9",
+  "ontology": {
+    "ref": "aion-core@1",
+    "version": "1.0.0",
+    "hash": "3c86ebc9e1a897c70fd70d91d2b8c304f62f2afdd0dd706189e7e4a8f9d51e40"
+  },
+  "nodes": [
+    {
+      "id": "battery",
+      "label": "battery",
+      "kind": "component",
+      "index": 0,
+      "classes": [
+        "PowerSource",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "power",
+      "maxAgeTicks": 10
+    },
+    {
+      "id": "bumper",
+      "label": "bumper",
+      "kind": "component",
+      "index": 1,
+      "classes": [
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "imu",
+      "label": "imu",
+      "kind": "component",
+      "index": 2,
+      "classes": [
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "lidar",
+      "label": "lidar",
+      "kind": "component",
+      "index": 3,
+      "classes": [
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "motor",
+      "label": "motor",
+      "kind": "component",
+      "index": 4,
+      "classes": [
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "planner",
+      "label": "planner",
+      "kind": "component",
+      "index": 5,
+      "classes": [
+        "Service",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "service",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "drive_power",
+      "label": "drive_power",
+      "kind": "resource",
+      "index": 6,
+      "classes": [
+        "ElectricalPower",
+        "Resource",
+        "Entity"
+      ]
+    },
+    {
+      "id": "collision_guard",
+      "label": "collision_guard",
+      "kind": "capability",
+      "index": 7,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "localization",
+      "label": "localization",
+      "kind": "capability",
+      "index": 8,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "locomotion",
+      "label": "locomotion",
+      "kind": "capability",
+      "index": 9,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "navigation",
+      "label": "navigation",
+      "kind": "capability",
+      "index": 10,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "bumper->collision_guard:requires_all",
+      "source": "bumper",
+      "target": "collision_guard",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "battery->drive_power:provides",
+      "source": "battery",
+      "target": "drive_power",
+      "relation": "provides",
+      "combine": "any"
+    },
+    {
+      "id": "imu->localization:requires_all",
+      "source": "imu",
+      "target": "localization",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "lidar->localization:requires_all",
+      "source": "lidar",
+      "target": "localization",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "drive_power->motor:consumes",
+      "source": "drive_power",
+      "target": "motor",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "motor->locomotion:requires_all",
+      "source": "motor",
+      "target": "locomotion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "localization->navigation:requires_all",
+      "source": "localization",
+      "target": "navigation",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "locomotion->navigation:requires_all",
+      "source": "locomotion",
+      "target": "navigation",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "planner->navigation:requires_all",
+      "source": "planner",
+      "target": "navigation",
+      "relation": "requires_all",
+      "combine": "all"
+    }
+  ],
+  "evaluation_order": [
+    "battery",
+    "bumper",
+    "collision_guard",
+    "drive_power",
+    "imu",
+    "lidar",
+    "localization",
+    "motor",
+    "locomotion",
+    "planner",
+    "navigation"
+  ],
+  "plan": [
+    {
+      "node": "battery",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "bumper",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "collision_guard",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "bumper"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "drive_power",
+      "observed": false,
+      "groups": [
+        {
+          "property": "provides",
+          "combine": "any",
+          "inputs": [
+            "battery"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "imu",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "lidar",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "localization",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "imu",
+            "lidar"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "motor",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "drive_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "locomotion",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "motor"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "planner",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "navigation",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "localization",
+            "locomotion",
+            "planner"
+          ]
+        }
+      ]
+    }
+  ],
+  "command_law": {
+    "gate": "navigation",
+    "maxSpeedMmS": 800,
+    "nominalReason": 0,
+    "onLoss": {
+      "action": "zero_velocity_target",
+      "reason": 1
+    },
+    "degraded": [
+      {
+        "whenLost": "collision_guard",
+        "action": "speed_limit",
+        "reason": 2,
+        "limitMmS": 300
+      }
+    ],
+    "reasons": {
+      "0": "nominal",
+      "1": "zero_velocity_target",
+      "2": "speed_limit"
+    }
+  },
+  "limits": {
+    "max_components": 32,
+    "max_nodes": 64,
+    "max_speed_mm_s": 800,
+    "ipc_timeout_ms": 20
+  }
+}

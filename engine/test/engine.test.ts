@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalJson, compileMachine } from "./compile";
-import { DEFAULT_SPEC_YAML } from "./spec";
-import { replayRun, simulateRun } from "./sim";
+import { canonicalJson, compileMachine, DEFAULT_SPEC_YAML, forkOptions, replayRun, simulateRun } from "../src/index.ts";
 
 async function compiled() {
   const result = await compileMachine(DEFAULT_SPEC_YAML);
@@ -15,8 +13,8 @@ describe("machine compiler", () => {
     const b = await compileMachine(DEFAULT_SPEC_YAML);
     expect(a.ok).toBe(true);
     expect(a.specHash).toBe(b.specHash);
-    expect(a.graph?.edges).toHaveLength(7);
-    expect(a.graph?.nodes).toHaveLength(8);
+    expect(a.graph?.edges).toHaveLength(9);
+    expect(a.graph?.nodes).toHaveLength(11);
     expect(canonicalJson({ b: 1, a: [2, { d: 3, c: 4 }] })).toBe('{"a":[2,{"c":4,"d":3}],"b":1}');
   });
 
@@ -28,17 +26,17 @@ describe("machine compiler", () => {
   });
 
   it("rejects unknown dependencies and cycles", async () => {
-    const unknown = DEFAULT_SPEC_YAML.replace("all_of: [lidar, imu]", "all_of: [lidar, ghost_sensor]");
+    const unknown = DEFAULT_SPEC_YAML.replace("requires_all: [lidar, imu]", "requires_all: [lidar, ghost_sensor]");
     expect((await compileMachine(unknown)).ok).toBe(false);
 
-    const cyclic = DEFAULT_SPEC_YAML.replace("all_of: [lidar, imu]", "all_of: [navigation]");
+    const cyclic = DEFAULT_SPEC_YAML.replace("requires_all: [lidar, imu]", "requires_all: [navigation]");
     const result = await compileMachine(cyclic);
     expect(result.ok).toBe(false);
     expect(result.diagnostics.some((d) => d.message.includes("cycle"))).toBe(true);
   });
 
   it("rejects an empty dependency list and an unknown field", async () => {
-    expect((await compileMachine(DEFAULT_SPEC_YAML.replace("all_of: [motor, battery]", "all_of: []"))).ok).toBe(false);
+    expect((await compileMachine(DEFAULT_SPEC_YAML.replace("requires_all: [motor]", "requires_all: []"))).ok).toBe(false);
     expect((await compileMachine(DEFAULT_SPEC_YAML.replace("step_ms: 20", "step_ms: 20\nsurprise: true"))).ok).toBe(false);
   });
 });
@@ -57,7 +55,7 @@ describe("policy and fault semantics", () => {
     // frozen at 199: age is 5 at tick 204 (available), 6 at 205 (revoked)
     const localizationIndex = graph.nodes.find((n) => n.id === "localization")!.index;
     const navIndex = graph.nodes.find((n) => n.id === "navigation")!.index;
-    const bit = (mask: string, i: number) => ((BigInt(mask) >> BigInt(i)) & 1n) === 1n;
+    const bit = (mask: string | null, i: number) => mask !== null && ((BigInt(mask) >> BigInt(i)) & 1n) === 1n;
     expect(bit(at(204).availableMask, localizationIndex)).toBe(true);
     expect(bit(at(205).availableMask, localizationIndex)).toBe(false);
     expect(bit(at(205).availableMask, navIndex)).toBe(false);
@@ -109,19 +107,14 @@ describe("policy and fault semantics", () => {
       graph,
       faults: [{ node: "lidar", kind: "dropout", startTick: 200, endTick: 300 }],
     });
-    const checkpoint = base.states.find((s) => s.tick === 150)!;
-    const fork = simulateRun({
-      runId: "t-fork",
-      label: "fork",
-      spec,
-      graph,
-      faults: [{ node: "lidar", kind: "dropout", startTick: 200, endTick: 230 }],
-      startTick: 150,
-      startXmm: checkpoint.xMm,
-      startVMmS: checkpoint.vMmS,
-      parentRunId: base.meta.runId,
-      forkTick: 150,
-    });
+    const fork = simulateRun(
+      forkOptions(base, spec, graph, {
+        runId: "t-fork",
+        label: "fork",
+        forkTick: 150,
+        faults: [{ node: "lidar", kind: "dropout", startTick: 200, endTick: 230 }],
+      }),
+    );
     const tick = Math.min(base.metrics.ticks + base.inputs[0].tick, fork.metrics.ticks + fork.inputs[0].tick) - 1;
     const a = base.states.find((s) => s.tick === tick)!;
     const b = fork.states.find((s) => s.tick === tick)!;

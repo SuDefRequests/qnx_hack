@@ -504,6 +504,97 @@
 .dbg-chain-card {
   min-width: 0;
 }
+
+/* CHRONOS (temporal knowledge graph) */
+.chronos-card {
+  min-width: 0;
+}
+.chronos-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-4);
+}
+.chronos-label {
+  margin-bottom: 8px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+}
+.chronos-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chronos-step {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--danger);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.chronos-step:hover,
+.chronos-step:focus-visible {
+  border-color: var(--line-strong);
+  border-left-color: var(--danger);
+}
+.is-root .chronos-step {
+  border-left-color: var(--warning);
+  background: var(--warning-soft);
+}
+.chronos-node {
+  flex: none;
+  font-size: var(--fs-xs);
+}
+.chronos-via {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.chronos-repairs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.chronos-repairs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+}
+.chronos-repair-here {
+  margin-bottom: 10px;
+}
+.chronos-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.chronos-result-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .chain-flow {
   display: flex;
   align-items: stretch;
@@ -642,7 +733,8 @@
   .dbg-kpis {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .dbg-mid {
+  .dbg-mid,
+  .chronos-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

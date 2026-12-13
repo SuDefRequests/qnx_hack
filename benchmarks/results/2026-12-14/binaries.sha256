@@ -1,0 +1,5 @@
+# sha256 of the q++ build qnx800-x86_64-a7e87172ed (toolchain gcc 12.2.0 gcc_ntox86_64, QNX SDP 8.0)
+2d1e63fc28505ca76ff5657485e48cfdb665afa8b084ab7cb0c86283897e9b77  aion_supervisor
+152abde061bde58ed72b427495ca6b5682749a271501e5c165b938a6d599971e  aion_bridge
+f9ee30ed2c24e973a0467eeba6f54126688f3ac760d83bc7804afe6b3576ba7f  policy_tests
+b6fed74e04c3b913fd0b4ebba075b8e346c118998fe57af2ec3f2ecb44cbbb0f  policy_bench

@@ -1,0 +1,29 @@
+{
+  "name": "aion",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "AION - compile reality, debug time. Machine dependency compiler, QNX-native policy runtime and causal time debugger.",
+  "workspaces": [
+    "engine",
+    "host",
+    "studio"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "npm run dev -w studio",
+    "build": "npm run build -w studio",
+    "test": "npm test -w engine -w host -w studio",
+    "typecheck": "npm run typecheck -w engine -w host -w studio",
+    "compile:spec": "node engine/src/cli/aionc.ts compile specifications/warehouse_bot.yaml --out generated && node engine/src/cli/aionc.ts ontology --out ontology",
+    "check:generated": "node engine/src/cli/aionc.ts check specifications/warehouse_bot.yaml --out generated && node engine/src/cli/aionc.ts ontology --out ontology --check",
+    "qnx:build": "scripts\\build_qnx.bat",
+    "qnx:run": "node host/src/cli/qnx-run.ts",
+    "serve": "node host/src/cli/serve.ts",
+    "dev:live": "npm run dev:live -w studio",
+    "experiments": "node host/src/cli/experiments.ts",
+    "experiments:e08": "bash scripts/e08_reproduce.sh"
+  }
+}

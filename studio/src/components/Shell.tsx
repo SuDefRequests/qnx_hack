@@ -9,12 +9,17 @@ import {
   CircleHelp,
   Clock3,
   Code2,
+  Cpu,
   FlaskConical,
   LayoutDashboard,
   Plus,
+  Radio,
   Search,
 } from "lucide-react";
 import { useWorkspace } from "../app/WorkspaceProvider";
+import { runRef } from "../lib/run";
+import { AION_API_URL } from "../api/client";
+import type { RuntimeView } from "../api/client";
 import { WORKSPACE_META } from "../data/workspace";
 
 const NAV = [
@@ -157,12 +162,30 @@ function SearchViews() {
   );
 }
 
+function runtimeChip(runtime: RuntimeView, source: "live" | "local", telemetryOpen: boolean) {
+  if (source === "local") return { tone: "top-chip-danger", label: "QNX offline", title: runtime.lastError ?? "No host API configured" };
+  if (!telemetryOpen) return { tone: "top-chip-danger", label: "Host API offline", title: 'The AION host API stopped answering. Restart it with "npm run serve".' };
+  if (runtime.specMatch === false)
+    return {
+      tone: "top-chip-danger",
+      label: "QNX spec mismatch",
+      title: `Guest runs spec ${runtime.specHash?.slice(0, 12)}, host compiled ${runtime.hostSpecHash?.slice(0, 12)}. Rebuild and redeploy the runtime.`,
+    };
+  if (runtime.connected)
+    return { tone: "top-chip-ok", label: "QNX online", title: `${runtime.os ?? "OS unknown"} · build ${runtime.buildId ?? "unknown"} · ${runtime.target ?? ""}` };
+  return { tone: "top-chip-danger", label: "QNX offline", title: runtime.lastError ?? "QNX guest not connected" };
+}
+
 export function Shell() {
-  const { data } = useWorkspace();
+  const { data, runtime, telemetryOpen, live, notices } = useWorkspace();
   const location = useLocation();
   const current = NAV.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)));
-  const runtime = data.runtime;
   const [menu, setMenu] = useState<"bell" | "help" | "profile" | null>(null);
+  const [seenNotices, setSeenNotices] = useState(0);
+  const chip = runtimeChip(runtime, data.source, telemetryOpen);
+  const qnxActive = data.source === "live" && telemetryOpen && runtime.connected && runtime.specMatch !== false;
+  const unread = notices.length > 0 && notices[0].id !== seenNotices;
+  const liveTick = live?.inputs.at(-1)?.tick;
 
   return (
     <div className="app">
@@ -179,19 +202,50 @@ export function Shell() {
 
         <div className="topbar-right">
           <SearchViews />
-          <span className="top-chip top-chip-info" title="All data is computed by the local deterministic simulator; no QNX guest is attached.">
-            <FlaskConical size={12} aria-hidden="true" /> Simulated
-          </span>
-          <span className={`top-chip ${runtime.connected ? "top-chip-ok" : "top-chip-danger"}`} title={runtime.lastError ?? "QNX runtime connected"}>
-            <span className="top-chip-dot" aria-hidden="true" /> QNX {runtime.connected ? "online" : "offline"}
+          {live ? (
+            <span className="top-chip top-chip-ok" title={`${live.meta.label} · ${live.meta.mode === "LIVE_QNX" ? "policy on the QNX guest" : "host model"}`}>
+              <Radio size={12} aria-hidden="true" /> Run #{runRef(live.meta.runId)} · tick {liveTick ?? "…"}
+            </span>
+          ) : data.source === "local" ? (
+            <span className="top-chip top-chip-info" title="All data is computed by the local deterministic simulator; no QNX guest is attached.">
+              <FlaskConical size={12} aria-hidden="true" /> Simulated
+            </span>
+          ) : (
+            <span className="top-chip top-chip-info" title={`Policy decisions come from aion_supervisor on the QNX guest when it is online; the plant is simulated on the host.`}>
+              <Cpu size={12} aria-hidden="true" /> QNX policy · simulated plant
+            </span>
+          )}
+          <span className={`top-chip ${chip.tone}`} title={chip.title}>
+            <span className="top-chip-dot" aria-hidden="true" /> {chip.label}
           </span>
           <div className="topbar-menu-wrap">
-            <button className="icon-btn" type="button" title="Notifications" aria-label="Notifications" aria-expanded={menu === "bell"} onClick={() => setMenu(menu === "bell" ? null : "bell")}>
+            <button
+              className={`icon-btn ${unread ? "has-unread" : ""}`}
+              type="button"
+              title="Notifications"
+              aria-label={unread ? "Notifications, unread" : "Notifications"}
+              aria-expanded={menu === "bell"}
+              onClick={() => {
+                setMenu(menu === "bell" ? null : "bell");
+                if (notices[0]) setSeenNotices(notices[0].id);
+              }}
+            >
               <Bell size={16} />
             </button>
             <Popover open={menu === "bell"} onClose={() => setMenu(null)} label="Notifications">
               <div className="pop-title">Notifications</div>
-              <p className="pop-empty">Nothing new. Run events appear in the Time Debugger.</p>
+              {notices.length === 0 ? (
+                <p className="pop-empty">Nothing new. Run, replay and QNX link events from this session appear here.</p>
+              ) : (
+                <ul className="pop-notices">
+                  {notices.map((n) => (
+                    <li key={n.id} className={`pop-notice is-${n.tone}`}>
+                      <span className="pop-notice-time mono">{new Date(n.at).toLocaleTimeString()}</span>
+                      <span>{n.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Popover>
           </div>
           <div className="topbar-menu-wrap">
@@ -213,7 +267,11 @@ export function Shell() {
             </button>
             <Popover open={menu === "profile"} onClose={() => setMenu(null)} label="Profile and session">
               <div className="pop-title">Local session</div>
-              <p className="pop-empty">Studio runs entirely in this browser. No account or cloud service is connected.</p>
+              <p className="pop-empty">
+                {data.source === "live"
+                  ? `Studio talks to the AION host API on this machine (${AION_API_URL}). No account or cloud service is connected.`
+                  : "Studio runs entirely in this browser. No account or cloud service is connected."}
+              </p>
             </Popover>
           </div>
         </div>
@@ -258,16 +316,16 @@ export function Shell() {
             <span>Simulation</span>
             <span className="env-tag is-active">Active</span>
           </div>
-          <div className="env-item is-muted">
+          <div className={`env-item ${qnxActive ? "" : "is-muted"}`} title={chip.title}>
             <CircleDot size={13} aria-hidden="true" />
             <span>QNX target</span>
-            <span className="env-tag">Offline</span>
+            <span className={`env-tag ${qnxActive ? "is-active" : ""}`}>{qnxActive ? (runtime.os?.split(" ").slice(0, 2).join(" ") ?? "Online") : runtime.specMatch === false ? "Mismatch" : "Offline"}</span>
           </div>
         </div>
 
         <div className="sidebar-foot">
           <div className="sidebar-version">AION Studio 0.1.0 · spec {data.compile.specHash?.slice(0, 8) ?? "unresolved"}</div>
-          <div className="sidebar-current">{current?.label ?? "Studio"} · {WORKSPACE_META.environment}</div>
+          <div className="sidebar-current">{current?.label ?? "Studio"} · {qnxActive ? "QNX guest" : WORKSPACE_META.environment}</div>
         </div>
       </aside>
 

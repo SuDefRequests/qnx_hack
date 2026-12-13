@@ -1,0 +1,39 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+*.tmp
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# QNX SDK, licenses and VM images are proprietary: never commit them
+qnx800/
+*.vmdk
+*.vmx
+*.vmxf
+*.nvram
+*.qcow2
+*.iso
+*.img
+*.ifs
+.qnx/
+
+# Run artifacts (traces are large; commit curated samples under docs/evidence)
+runs/
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# E08 fresh-checkout reproductions (scripts/e08_reproduce.sh)
+.e08/

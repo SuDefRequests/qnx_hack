@@ -1,0 +1,1010 @@
+{
+  "env": {
+    "date": "2026-12-13T17:50:47.116Z",
+    "spec_hash": "62c9be7f2f51f12f4c3e22790d85c17a14a43dfa2d9ce8ff28c270e1352fce6a",
+    "guest": {
+      "target": "192.168.91.128:7070",
+      "build_id": "qnx800-x86_64-2198e59f48",
+      "sys": {
+        "sysname": "QNX",
+        "release": "8.0.0",
+        "machine": "x86pc",
+        "nodename": "aion-qnx"
+      }
+    },
+    "host": {
+      "os": "Windows_NT 10.0.26300 x64",
+      "cpu": "13th Gen Intel(R) Core(TM) i7-13700HX",
+      "logical_cpus": 24,
+      "memory_gb": 16,
+      "node": "v26.13.0"
+    },
+    "hypervisor": "VMware Workstation 26.0.1 (vhv.enable=FALSE; Hyper-V present on the host)",
+    "vm": {
+      "vcpus": 2,
+      "memory_mb": 2048,
+      "image": "mkqnximage --type=vmware --arch=x86_64"
+    },
+    "load": "no synthetic load on host or guest; normal desktop session on the host"
+  },
+  "experiments": [
+    {
+      "id": "E01",
+      "title": "Nominal run",
+      "method": "All inputs fresh; every policy step evaluated by aion_supervisor on QNX through aion_bridge.",
+      "checks": [
+        {
+          "name": "all nodes available every tick",
+          "pass": true,
+          "detail": "mask 255 on 396/396 ticks"
+        },
+        {
+          "name": "guest target follows the planner proposal",
+          "pass": true,
+          "detail": "target == proposed on every tick"
+        },
+        {
+          "name": "robot progresses to the goal",
+          "pass": true,
+          "detail": "x non-decreasing; goal reached: true"
+        },
+        {
+          "name": "no transport errors",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "no policy violations",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "guest mask equals host shadow model every tick",
+          "pass": true,
+          "detail": "0 mismatches"
+        }
+      ],
+      "metrics": {
+        "mode": "LIVE_QNX",
+        "build_id": "qnx800-x86_64-2198e59f48",
+        "status": "COMPLETED",
+        "ticks": 396,
+        "duration_ms": 7920,
+        "goal_reached": true,
+        "goal_tick": 395,
+        "final_distance_mm": 0,
+        "revoked_ticks": 0,
+        "first_revocation_tick": null,
+        "detection_delay_ms": null,
+        "stop_duration_ms": 0,
+        "policy_violations": 0,
+        "transport_errors": 0,
+        "shadow_mismatches": 0,
+        "guest_eval": {
+          "n": 396,
+          "p50_us": 0.07,
+          "p95_us": 0.105,
+          "p99_us": 0.123,
+          "max_us": 0.271
+        },
+        "guest_ipc_rtt": {
+          "n": 396,
+          "p50_us": 5.517,
+          "p95_us": 38.537,
+          "p99_us": 50.353,
+          "max_us": 82.231
+        },
+        "host_link_rtt": {
+          "n": 396,
+          "p50_us": 336.1,
+          "p95_us": 689.5,
+          "p99_us": 1131,
+          "max_us": 2768.7
+        }
+      },
+      "artifacts": [
+        "E01-nominal.csv"
+      ],
+      "pass": true
+    },
+    {
+      "id": "E02-lidar",
+      "title": "lidar dropout 200-300",
+      "method": "Stop fresh samples per schedule; check the exact age threshold from the spec and the revocation returned by the guest.",
+      "checks": [
+        {
+          "name": "lidar available at tick 204",
+          "pass": true,
+          "detail": "mask 255"
+        },
+        {
+          "name": "lidar revoked exactly at tick 205",
+          "pass": true,
+          "detail": "max_age 5 ticks, last fresh sample 199; guest revoked at 205"
+        },
+        {
+          "name": "localization revoked with it",
+          "pass": true,
+          "detail": "mask 91"
+        },
+        {
+          "name": "zero guest target while navigation is unavailable",
+          "pass": true,
+          "detail": "95 ticks without navigation, all with target 0"
+        },
+        {
+          "name": "restored when fresh samples return (tick 300)",
+          "pass": true,
+          "detail": "restored at 300"
+        },
+        {
+          "name": "plant decelerates under the zero command",
+          "pass": true,
+          "detail": "v 780 mm/s at 205 → 0 mm/s at tick 244"
+        },
+        {
+          "name": "no transport errors",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "no policy violations",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "guest mask equals host shadow model every tick",
+          "pass": true,
+          "detail": "0 mismatches"
+        }
+      ],
+      "metrics": {
+        "injection_tick": 200,
+        "expected_revocation_tick": 205,
+        "guest_revocation_tick": 205,
+        "detection_delay_ms": 100,
+        "plant_stop_tick": 244,
+        "velocity_at_window_end_mm_s": 0,
+        "plant_stop_time_ms": 780,
+        "restored_tick": 300,
+        "mode": "LIVE_QNX",
+        "build_id": "qnx800-x86_64-2198e59f48",
+        "status": "COMPLETED",
+        "ticks": 493,
+        "duration_ms": 9860,
+        "goal_reached": true,
+        "goal_tick": 492,
+        "final_distance_mm": 0,
+        "revoked_ticks": 95,
+        "first_revocation_tick": 205,
+        "stop_duration_ms": 1900,
+        "policy_violations": 0,
+        "transport_errors": 0,
+        "shadow_mismatches": 0,
+        "guest_eval": {
+          "n": 493,
+          "p50_us": 0.083,
+          "p95_us": 0.118,
+          "p99_us": 0.186,
+          "max_us": 0.376
+        },
+        "guest_ipc_rtt": {
+          "n": 493,
+          "p50_us": 6.246,
+          "p95_us": 44.757,
+          "p99_us": 74.53,
+          "max_us": 132.05
+        },
+        "host_link_rtt": {
+          "n": 493,
+          "p50_us": 406,
+          "p95_us": 890.3,
+          "p99_us": 1293.5,
+          "max_us": 3041.9
+        }
+      },
+      "artifacts": [
+        "E02-lidar.csv"
+      ],
+      "pass": true
+    },
+    {
+      "id": "E02-imu",
+      "title": "imu stale 200-260",
+      "method": "Stop fresh samples per schedule; check the exact age threshold from the spec and the revocation returned by the guest.",
+      "checks": [
+        {
+          "name": "imu available at tick 202",
+          "pass": true,
+          "detail": "mask 255"
+        },
+        {
+          "name": "imu revoked exactly at tick 203",
+          "pass": true,
+          "detail": "max_age 3 ticks, last fresh sample 199; guest revoked at 203"
+        },
+        {
+          "name": "localization revoked with it",
+          "pass": true,
+          "detail": "mask 93"
+        },
+        {
+          "name": "zero guest target while navigation is unavailable",
+          "pass": true,
+          "detail": "57 ticks without navigation, all with target 0"
+        },
+        {
+          "name": "restored when fresh samples return (tick 260)",
+          "pass": true,
+          "detail": "restored at 260"
+        },
+        {
+          "name": "plant decelerates under the zero command",
+          "pass": true,
+          "detail": "v 780 mm/s at 203 → 0 mm/s at tick 242"
+        },
+        {
+          "name": "no transport errors",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "no policy violations",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "guest mask equals host shadow model every tick",
+          "pass": true,
+          "detail": "0 mismatches"
+        }
+      ],
+      "metrics": {
+        "injection_tick": 200,
+        "expected_revocation_tick": 203,
+        "guest_revocation_tick": 203,
+        "detection_delay_ms": 60,
+        "plant_stop_tick": 242,
+        "velocity_at_window_end_mm_s": 0,
+        "plant_stop_time_ms": 780,
+        "restored_tick": 260,
+        "mode": "LIVE_QNX",
+        "build_id": "qnx800-x86_64-2198e59f48",
+        "status": "COMPLETED",
+        "ticks": 455,
+        "duration_ms": 9100,
+        "goal_reached": true,
+        "goal_tick": 454,
+        "final_distance_mm": 0,
+        "revoked_ticks": 57,
+        "first_revocation_tick": 203,
+        "stop_duration_ms": 1140,
+        "policy_violations": 0,
+        "transport_errors": 0,
+        "shadow_mismatches": 0,
+        "guest_eval": {
+          "n": 455,
+          "p50_us": 0.06,
+          "p95_us": 0.098,
+          "p99_us": 0.119,
+          "max_us": 0.177
+        },
+        "guest_ipc_rtt": {
+          "n": 455,
+          "p50_us": 18.007,
+          "p95_us": 36.663,
+          "p99_us": 42.795,
+          "max_us": 47.755
+        },
+        "host_link_rtt": {
+          "n": 455,
+          "p50_us": 254.5,
+          "p95_us": 484.8,
+          "p99_us": 775.3,
+          "max_us": 1187.9
+        }
+      },
+      "artifacts": [
+        "E02-imu.csv"
+      ],
+      "pass": true
+    },
+    {
+      "id": "E03-motor",
+      "title": "motor unavailable 200-240",
+      "method": "Invalid motor sample or stale planner; check zero guest target and plant deceleration.",
+      "checks": [
+        {
+          "name": "motor available at tick 199",
+          "pass": true,
+          "detail": "mask 255"
+        },
+        {
+          "name": "motor revoked exactly at tick 200",
+          "pass": true,
+          "detail": "invalid sample; guest revoked at 200"
+        },
+        {
+          "name": "locomotion revoked with it",
+          "pass": true,
+          "detail": "mask 55"
+        },
+        {
+          "name": "zero guest target while navigation is unavailable",
+          "pass": true,
+          "detail": "40 ticks without navigation, all with target 0"
+        },
+        {
+          "name": "restored when fresh samples return (tick 240)",
+          "pass": true,
+          "detail": "restored at 240"
+        },
+        {
+          "name": "plant decelerates under the zero command",
+          "pass": true,
+          "detail": "v 780 mm/s at 200 → 0 mm/s at tick 239"
+        },
+        {
+          "name": "no transport errors",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "no policy violations",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "guest mask equals host shadow model every tick",
+          "pass": true,
+          "detail": "0 mismatches"
+        }
+      ],
+      "metrics": {
+        "injection_tick": 200,
+        "expected_revocation_tick": 200,
+        "guest_revocation_tick": 200,
+        "detection_delay_ms": 0,
+        "plant_stop_tick": 239,
+        "velocity_at_window_end_mm_s": 0,
+        "plant_stop_time_ms": 780,
+        "restored_tick": 240,
+        "mode": "LIVE_QNX",
+        "build_id": "qnx800-x86_64-2198e59f48",
+        "status": "COMPLETED",
+        "ticks": 438,
+        "duration_ms": 8760,
+        "goal_reached": true,
+        "goal_tick": 437,
+        "final_distance_mm": 0,
+        "revoked_ticks": 40,
+        "first_revocation_tick": 200,
+        "stop_duration_ms": 800,
+        "policy_violations": 0,
+        "transport_errors": 0,
+        "shadow_mismatches": 0,
+        "guest_eval": {
+          "n": 438,
+          "p50_us": 0.067,
+          "p95_us": 0.12,
+          "p99_us": 0.144,
+          "max_us": 0.399
+        },
+        "guest_ipc_rtt": {
+          "n": 438,
+          "p50_us": 5.905,
+          "p95_us": 42.975,
+          "p99_us": 61.232,
+          "max_us": 100.548
+        },
+        "host_link_rtt": {
+          "n": 438,
+          "p50_us": 312,
+          "p95_us": 676.5,
+          "p99_us": 1328.3,
+          "max_us": 2509.9
+        }
+      },
+      "artifacts": [
+        "E03-motor.csv"
+      ],
+      "pass": true
+    },
+    {
+      "id": "E03-planner",
+      "title": "planner delay 200-230",
+      "method": "Invalid motor sample or stale planner; check zero guest target and plant deceleration.",
+      "checks": [
+        {
+          "name": "planner available at tick 201",
+          "pass": true,
+          "detail": "mask 255"
+        },
+        {
+          "name": "planner revoked exactly at tick 202",
+          "pass": true,
+          "detail": "max_age 2 ticks, last fresh sample 199; guest revoked at 202"
+        },
+        {
+          "name": "navigation revoked with it",
+          "pass": true,
+          "detail": "mask 111"
+        },
+        {
+          "name": "zero guest target while navigation is unavailable",
+          "pass": true,
+          "detail": "28 ticks without navigation, all with target 0"
+        },
+        {
+          "name": "restored when fresh samples return (tick 230)",
+          "pass": true,
+          "detail": "restored at 230"
+        },
+        {
+          "name": "plant decelerates under the zero command",
+          "pass": true,
+          "detail": "v 780 mm/s at 202 → 240 mm/s at 229 (window too short to stop)"
+        },
+        {
+          "name": "no transport errors",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "no policy violations",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "guest mask equals host shadow model every tick",
+          "pass": true,
+          "detail": "0 mismatches"
+        }
+      ],
+      "metrics": {
+        "injection_tick": 200,
+        "expected_revocation_tick": 202,
+        "guest_revocation_tick": 202,
+        "detection_delay_ms": 40,
+        "plant_stop_tick": null,
+        "velocity_at_window_end_mm_s": 240,
+        "plant_stop_time_ms": null,
+        "restored_tick": 230,
+        "mode": "LIVE_QNX",
+        "build_id": "qnx800-x86_64-2198e59f48",
+        "status": "COMPLETED",
+        "ticks": 417,
+        "duration_ms": 8340,
+        "goal_reached": true,
+        "goal_tick": 416,
+        "final_distance_mm": 0,
+        "revoked_ticks": 28,
+        "first_revocation_tick": 202,
+        "stop_duration_ms": 560,
+        "policy_violations": 0,
+        "transport_errors": 0,
+        "shadow_mismatches": 0,
+        "guest_eval": {
+          "n": 417,
+          "p50_us": 0.064,
+          "p95_us": 0.106,
+          "p99_us": 0.143,
+          "max_us": 0.315
+        },
+        "guest_ipc_rtt": {
+          "n": 417,
+          "p50_us": 5.355,
+          "p95_us": 39.088,
+          "p99_us": 51.634,
+          "max_us": 92.183
+        },
+        "host_link_rtt": {
+          "n": 417,
+          "p50_us": 292.7,
+          "p95_us": 509.6,
+          "p99_us": 681.5,
+          "max_us": 1250.3
+        }
+      },
+      "artifacts": [
+        "E03-planner.csv"
+      ],
+      "pass": true
+    },
+    {
+      "id": "E04",
+      "title": "Replay of the E02 LiDAR run",
+      "method": "Resend the recorded E02 inputs and compare the normalized tuple (mask, target, reason, x, v) on every tick.",
+      "checks": [
+        {
+          "name": "replay through QNX matches",
+          "pass": true,
+          "detail": "0 mismatches over 493 ticks"
+        },
+        {
+          "name": "replay through the host model matches (cross-implementation)",
+          "pass": true,
+          "detail": "0 mismatches over 493 ticks"
+        }
+      ],
+      "metrics": {
+        "source_run": "E02-lidar",
+        "qnx": {
+          "compared_ticks": 493,
+          "mismatches": 0,
+          "first_mismatch_tick": null,
+          "transport_errors": 0
+        },
+        "host_model": {
+          "compared_ticks": 493,
+          "mismatches": 0,
+          "first_mismatch_tick": null
+        }
+      },
+      "artifacts": [],
+      "pass": true
+    },
+    {
+      "id": "E05",
+      "title": "Fork with an earlier LiDAR repair",
+      "method": "Resume the E02 LiDAR run from its tick-150 checkpoint with the dropout ending at 230 instead of 300; compare at the same final tick.",
+      "checks": [
+        {
+          "name": "fork starts at the checkpoint",
+          "pass": true,
+          "detail": "first tick 150"
+        },
+        {
+          "name": "fork is ahead at the common final tick",
+          "pass": true,
+          "detail": "tick 412: fork 6000 mm vs parent 4728 mm"
+        },
+        {
+          "name": "shorter stop",
+          "pass": true,
+          "detail": "1900 ms → 500 ms"
+        },
+        {
+          "name": "both reach the goal",
+          "pass": true,
+          "detail": "goal tick 492 → 412"
+        },
+        {
+          "name": "fork replays through QNX without mismatches",
+          "pass": true,
+          "detail": "0 over 263 ticks"
+        },
+        {
+          "name": "no transport errors",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "no policy violations",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "guest mask equals host shadow model every tick",
+          "pass": true,
+          "detail": "0 mismatches"
+        }
+      ],
+      "metrics": {
+        "common_final_tick": 412,
+        "parent": {
+          "distance_at_common_mm": 4728,
+          "stop_duration_ms": 1900,
+          "revoked_ticks": 95,
+          "goal_tick": 492
+        },
+        "fork": {
+          "distance_at_common_mm": 6000,
+          "stop_duration_ms": 500,
+          "revoked_ticks": 25,
+          "goal_tick": 412
+        },
+        "fork_replay_mismatches": 0
+      },
+      "artifacts": [
+        "E05-fork.csv"
+      ],
+      "pass": true
+    },
+    {
+      "id": "E06",
+      "title": "Native IPC benchmark (policy_bench → aion_supervisor)",
+      "method": "Separate no-fault loop on the guest: fresh-input STEP requests over MsgSend under a 20 ms TimerTimeout, warm-up discarded; rtt from ClockCycles around TimerTimeout+MsgSend; guest eval from the supervisor; nearest-rank percentiles; deadline miss = successful reply with rtt > 20 ms (timeouts counted separately).",
+      "checks": [
+        {
+          "name": "back-to-back, default priority: no timeouts, errors or wrong replies",
+          "pass": true,
+          "detail": "10000 samples, 0 timeouts, 0 errors, 0 wrong, 0 deadline misses"
+        },
+        {
+          "name": "back-to-back, client SCHED_FIFO 30: no timeouts, errors or wrong replies",
+          "pass": true,
+          "detail": "10000 samples, 0 timeouts, 0 errors, 0 wrong, 0 deadline misses"
+        },
+        {
+          "name": "paced 20 ms (closed-loop cadence), default priority: no timeouts, errors or wrong replies",
+          "pass": true,
+          "detail": "3000 samples, 0 timeouts, 0 errors, 0 wrong, 0 deadline misses"
+        }
+      ],
+      "metrics": {
+        "b2b": {
+          "label": "back-to-back, default priority",
+          "env": {
+            "sysname": "QNX",
+            "release": "8.0.0",
+            "machine": "x86pc",
+            "nodename": "aion-qnx",
+            "cpus": 2,
+            "cycles_per_sec": 2304002000
+          },
+          "config": {
+            "count": 10000,
+            "warmup": 1000,
+            "delay_us": 0,
+            "sched": "default",
+            "prio": 0,
+            "budget_ns": 20000000,
+            "timeout_ns": 20000000
+          },
+          "result": {
+            "samples": 10000,
+            "timeouts": 0,
+            "errors": 0,
+            "wrong_replies": 0,
+            "deadline_misses": 0
+          },
+          "rtt": {
+            "n": 10000,
+            "min": 2.213,
+            "p50": 2.657,
+            "p95": 28.285,
+            "p99": 40.126,
+            "max": 301.346,
+            "mean": 6.08
+          },
+          "eval": {
+            "n": 10000,
+            "min": 0.018,
+            "p50": 0.019,
+            "p95": 0.037,
+            "p99": 0.053,
+            "max": 0.367,
+            "mean": 0.023
+          },
+          "command": "cd /tmp/aion && ./policy_bench -n 10000 -w 1000 -o /tmp/aion/e06-b2b.csv"
+        },
+        "b2b-fifo": {
+          "label": "back-to-back, client SCHED_FIFO 30",
+          "env": {
+            "sysname": "QNX",
+            "release": "8.0.0",
+            "machine": "x86pc",
+            "nodename": "aion-qnx",
+            "cpus": 2,
+            "cycles_per_sec": 2304002000
+          },
+          "config": {
+            "count": 10000,
+            "warmup": 1000,
+            "delay_us": 0,
+            "sched": "SCHED_FIFO",
+            "prio": 30,
+            "budget_ns": 20000000,
+            "timeout_ns": 20000000
+          },
+          "result": {
+            "samples": 10000,
+            "timeouts": 0,
+            "errors": 0,
+            "wrong_replies": 0,
+            "deadline_misses": 0
+          },
+          "rtt": {
+            "n": 10000,
+            "min": 2.647,
+            "p50": 3.434,
+            "p95": 35.836,
+            "p99": 71.19,
+            "max": 515.457,
+            "mean": 7.006
+          },
+          "eval": {
+            "n": 10000,
+            "min": 0.02,
+            "p50": 0.032,
+            "p95": 0.048,
+            "p99": 0.098,
+            "max": 0.455,
+            "mean": 0.034
+          },
+          "command": "cd /tmp/aion && ./policy_bench -n 10000 -w 1000 -p 30 -o /tmp/aion/e06-b2b-fifo.csv"
+        },
+        "paced": {
+          "label": "paced 20 ms (closed-loop cadence), default priority",
+          "env": {
+            "sysname": "QNX",
+            "release": "8.0.0",
+            "machine": "x86pc",
+            "nodename": "aion-qnx",
+            "cpus": 2,
+            "cycles_per_sec": 2304002000
+          },
+          "config": {
+            "count": 3000,
+            "warmup": 100,
+            "delay_us": 20000,
+            "sched": "default",
+            "prio": 0,
+            "budget_ns": 20000000,
+            "timeout_ns": 20000000
+          },
+          "result": {
+            "samples": 3000,
+            "timeouts": 0,
+            "errors": 0,
+            "wrong_replies": 0,
+            "deadline_misses": 0
+          },
+          "rtt": {
+            "n": 3000,
+            "min": 7.893,
+            "p50": 36.757,
+            "p95": 158.191,
+            "p99": 336.958,
+            "max": 3582.236,
+            "mean": 57.576
+          },
+          "eval": {
+            "n": 3000,
+            "min": 0.081,
+            "p50": 0.277,
+            "p95": 0.586,
+            "p99": 1.272,
+            "max": 124.127,
+            "mean": 0.366
+          },
+          "command": "cd /tmp/aion && ./policy_bench -n 3000 -w 100 -d 20000 -o /tmp/aion/e06-paced.csv"
+        }
+      },
+      "artifacts": [
+        "E06-b2b.log",
+        "E06-b2b.csv",
+        "E06-b2b-fifo.log",
+        "E06-b2b-fifo.csv",
+        "E06-paced.log",
+        "E06-paced.csv"
+      ],
+      "pass": true
+    },
+    {
+      "id": "E07-supervisor",
+      "title": "Supervisor killed mid-run, then restarted",
+      "method": "Paced run; `slay aion_supervisor` on the guest at tick 150, restart it at tick 400. The bridge stays up.",
+      "checks": [
+        {
+          "name": "guest reports the failure as an error reply",
+          "pass": true,
+          "detail": "252 error ticks (GUEST_ERROR/SUPERVISOR_UNAVAILABLE), ticks 164-415"
+        },
+        {
+          "name": "no stale command: zero target on every error tick",
+          "pass": true,
+          "detail": "target 0, no mask accepted"
+        },
+        {
+          "name": "plant decelerates while the policy is unavailable",
+          "pass": true,
+          "detail": "v 780 → 0 mm/s"
+        },
+        {
+          "name": "control resumes after the supervisor restarts (bridge reopens)",
+          "pass": true,
+          "detail": "first OK tick after errors: 416"
+        },
+        {
+          "name": "run completes",
+          "pass": true,
+          "detail": "COMPLETED"
+        }
+      ],
+      "metrics": {
+        "kill_requested_tick": 150,
+        "restart_requested_tick": 400,
+        "first_error_tick": 164,
+        "last_error_tick": 415,
+        "error_ticks": 252,
+        "mode": "LIVE_QNX",
+        "build_id": "qnx800-x86_64-2198e59f48",
+        "status": "COMPLETED",
+        "ticks": 650,
+        "duration_ms": 13000,
+        "goal_reached": true,
+        "goal_tick": 649,
+        "final_distance_mm": 0,
+        "revoked_ticks": 252,
+        "first_revocation_tick": null,
+        "detection_delay_ms": null,
+        "stop_duration_ms": 5040,
+        "policy_violations": 0,
+        "transport_errors": 252,
+        "shadow_mismatches": 0,
+        "guest_eval": {
+          "n": 398,
+          "p50_us": 0.226,
+          "p95_us": 0.505,
+          "p99_us": 0.813,
+          "max_us": 17.005
+        },
+        "guest_ipc_rtt": {
+          "n": 650,
+          "p50_us": 10.059,
+          "p95_us": 61.123,
+          "p99_us": 113.969,
+          "max_us": 232.793
+        },
+        "host_link_rtt": {
+          "n": 650,
+          "p50_us": 1084.3,
+          "p95_us": 3071.4,
+          "p99_us": 8687.9,
+          "max_us": 24706.3
+        }
+      },
+      "artifacts": [
+        "E07-supervisor.csv"
+      ],
+      "pass": true
+    },
+    {
+      "id": "E07-bridge",
+      "title": "Bridge killed mid-run",
+      "method": "Paced run; `slay aion_bridge` on the guest at tick 150.",
+      "checks": [
+        {
+          "name": "run ends FAILED (never silently continues)",
+          "pass": true,
+          "detail": "FAILED"
+        },
+        {
+          "name": "last tick is DISCONNECTED with a zero command",
+          "pass": true,
+          "detail": "tick 166: DISCONNECTED, target 0, connection closed by guest"
+        },
+        {
+          "name": "plant frozen on the failed tick (no stale command applied)",
+          "pass": true,
+          "detail": "x 2328 → 2328 mm"
+        },
+        {
+          "name": "every earlier tick was a valid guest reply",
+          "pass": true,
+          "detail": "166 OK ticks before the failure"
+        }
+      ],
+      "metrics": {
+        "action_tick": 150,
+        "failed_tick": 166,
+        "error_code": "connection closed by guest",
+        "mode": "LIVE_QNX",
+        "build_id": "qnx800-x86_64-2198e59f48",
+        "status": "FAILED",
+        "ticks": 167,
+        "duration_ms": 3340,
+        "goal_reached": false,
+        "goal_tick": null,
+        "final_distance_mm": 3672,
+        "revoked_ticks": 1,
+        "first_revocation_tick": null,
+        "detection_delay_ms": null,
+        "stop_duration_ms": 0,
+        "policy_violations": 0,
+        "transport_errors": 1,
+        "shadow_mismatches": 0,
+        "guest_eval": {
+          "n": 166,
+          "p50_us": 0.249,
+          "p95_us": 0.757,
+          "p99_us": 4.979,
+          "max_us": 35.604
+        },
+        "guest_ipc_rtt": {
+          "n": 166,
+          "p50_us": 19.594,
+          "p95_us": 92.318,
+          "p99_us": 155.601,
+          "max_us": 186.815
+        },
+        "host_link_rtt": {
+          "n": 166,
+          "p50_us": 1135.8,
+          "p95_us": 2677.7,
+          "p99_us": 6143.1,
+          "max_us": 6851
+        }
+      },
+      "artifacts": [
+        "E07-bridge.csv"
+      ],
+      "pass": true
+    },
+    {
+      "id": "E07-hostlink",
+      "title": "Host closes the link mid-run",
+      "method": "Paced run; the host closes the TCP link at tick 150 (simulated cable pull).",
+      "checks": [
+        {
+          "name": "run ends FAILED (never silently continues)",
+          "pass": true,
+          "detail": "FAILED"
+        },
+        {
+          "name": "last tick is DISCONNECTED with a zero command",
+          "pass": true,
+          "detail": "tick 151: DISCONNECTED, target 0, closed by host"
+        },
+        {
+          "name": "plant frozen on the failed tick (no stale command applied)",
+          "pass": true,
+          "detail": "x 2088 → 2088 mm"
+        },
+        {
+          "name": "every earlier tick was a valid guest reply",
+          "pass": true,
+          "detail": "151 OK ticks before the failure"
+        }
+      ],
+      "metrics": {
+        "action_tick": 150,
+        "failed_tick": 151,
+        "error_code": "closed by host",
+        "mode": "LIVE_QNX",
+        "build_id": "qnx800-x86_64-2198e59f48",
+        "status": "FAILED",
+        "ticks": 152,
+        "duration_ms": 3040,
+        "goal_reached": false,
+        "goal_tick": null,
+        "final_distance_mm": 3912,
+        "revoked_ticks": 1,
+        "first_revocation_tick": null,
+        "detection_delay_ms": null,
+        "stop_duration_ms": 0,
+        "policy_violations": 0,
+        "transport_errors": 1,
+        "shadow_mismatches": 0,
+        "guest_eval": {
+          "n": 151,
+          "p50_us": 0.251,
+          "p95_us": 0.618,
+          "p99_us": 0.891,
+          "max_us": 1.087
+        },
+        "guest_ipc_rtt": {
+          "n": 151,
+          "p50_us": 14.152,
+          "p95_us": 93.491,
+          "p99_us": 138.348,
+          "max_us": 166.949
+        },
+        "host_link_rtt": {
+          "n": 151,
+          "p50_us": 911,
+          "p95_us": 2202.3,
+          "p99_us": 13941.5,
+          "max_us": 26136.1
+        }
+      },
+      "artifacts": [
+        "E07-hostlink.csv"
+      ],
+      "pass": true
+    }
+  ],
+  "pass": true
+}

@@ -1,0 +1,85 @@
+== commit 2198e59f48b2ee350d4794077b799845072fabd6 -> /d/QNX HACKATHON/.e08/2198e59f48-20261213-232232
+$ git clone --quiet --no-local /d/QNX HACKATHON /d/QNX HACKATHON/.e08/2198e59f48-20261213-232232
+$ git -C /d/QNX HACKATHON/.e08/2198e59f48-20261213-232232 checkout --quiet --detach 2198e59f48b2ee350d4794077b799845072fabd6
+$ git -C /d/QNX HACKATHON/.e08/2198e59f48-20261213-232232 log -1 --format=%H %s
+2198e59f48b2ee350d4794077b799845072fabd6 feat(experiments): E01-E08 harness, native IPC benchmark and bridge stale-client fix
+== npm ci
+$ npm ci --no-audit --no-fund
+
+added 115 packages in 21s
+== regenerate generated/ from specifications/warehouse_bot.yaml
+$ npm run compile:spec
+
+> compile:spec
+> node engine/src/cli/aionc.ts compile specifications/warehouse_bot.yaml --out generated
+
+aionc: warehouse_bot: 5 components, 3 capabilities, 7 edges
+aionc: spec 62c9be7f2f51f12f4c3e22790d85c17a14a43dfa2d9ce8ff28c270e1352fce6a
+aionc: wrote capabilities.hpp, graph.json, generated_tests.cpp, manifest.json to D:\QNX HACKATHON\.e08\2198e59f48-20261213-232232\generated
+regenerated artifacts: identical
+== engine and host tests in the clone
+$ npm test
+
+> test
+> npm test -w engine -w host -w studio
+
+
+> @aion/engine@0.2.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/QNX HACKATHON/.e08/2198e59f48-20261213-232232/engine
+
+
+ Test Files  2 passed (2)
+      Tests  28 passed (28)
+   Start at  23:23:01
+   Duration  774ms (tests 45%, transform 27%, import 26%, worker 2%)
+
+
+> @aion/host@0.1.0 test
+> vitest run --passWithNoTests
+
+
+ RUN  v5.1.2 D:/QNX HACKATHON/.e08/2198e59f48-20261213-232232/host
+
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  23:23:02
+   Duration  2.54s (tests 74%, import 15%, transform 11%, worker 1%)
+
+
+> studio@0.0.0 test
+> vitest run --passWithNoTests
+
+
+ RUN  v5.1.2 D:/QNX HACKATHON/.e08/2198e59f48-20261213-232232/studio
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  23:23:05
+   Duration  892ms (tests 62%, transform 23%, import 15%, worker 1%)
+
+== q++ build
+$ cmd //c scripts\build_qnx.bat
+build_qnx: build id qnx800-x86_64-2198e59f48
+build_qnx: built build\hello
+build_qnx: built build\ipc_smoke
+build_qnx: built build\policy_tests
+build_qnx: built build\aion_supervisor
+build_qnx: built build\aion_bridge
+build_qnx: built build\policy_bench
+build_qnx: toolchain D:/QNXHACKS/host/win64/x86_64
+build_qnx: all targets built
+build id: qnx800-x86_64-2198e59f48
+bac4c11b6eabfd1e15385174f93f198f15daba6ee599609d899055633a65a257 *aion_supervisor
+fd16ac3ba375f2f5022351d30cec8c8ba9813a7cd3ab4b45f4f590857e7a60e0 *aion_bridge
+3a1856792d04a9cf7f0fb474640ae7d9f4ce14fb16c1f4d6dcb4e5e173feaeb0 *policy_tests
+== deploy and start on the guest
+$ bash scripts/qnx_start.sh --deploy
+scp: dest open "/tmp/aion/aion_supervisor": Failure
+scp: failed to upload file build/aion_supervisor to /tmp/aion/
+scp: dest open "/tmp/aion/aion_bridge": Failure
+scp: failed to upload file build/aion_bridge to /tmp/aion/

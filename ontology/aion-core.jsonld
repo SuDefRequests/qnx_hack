@@ -1,0 +1,406 @@
+{
+  "@context": {
+    "aion": "urn:aion:ontology:core:",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "sh": "http://www.w3.org/ns/shacl#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#"
+  },
+  "@id": "urn:aion:ontology:core",
+  "@type": "owl:Ontology",
+  "owl:versionInfo": "1.0.0",
+  "@graph": [
+    {
+      "@id": "aion:Entity",
+      "@type": "owl:Class",
+      "rdfs:comment": "Anything that has an availability state at each control tick.",
+      "aion:abstract": true
+    },
+    {
+      "@id": "aion:Component",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Entity"
+      },
+      "rdfs:comment": "A part whose health is observed through timestamped samples. It is available while its latest sample is valid and no older than max_age_ticks.",
+      "aion:abstract": true,
+      "aion:monitoring": "observed"
+    },
+    {
+      "@id": "aion:Sensor",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Component"
+      },
+      "rdfs:comment": "Measures the world (range, inertia, contact).",
+      "aion:monitoring": "observed",
+      "aion:category": "sensor"
+    },
+    {
+      "@id": "aion:Actuator",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Component"
+      },
+      "rdfs:comment": "Acts on the world (drives, brakes).",
+      "aion:monitoring": "observed",
+      "aion:category": "actuator"
+    },
+    {
+      "@id": "aion:PowerSource",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Component"
+      },
+      "rdfs:comment": "Supplies a resource such as electrical power.",
+      "aion:monitoring": "observed",
+      "aion:category": "power"
+    },
+    {
+      "@id": "aion:Service",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Component"
+      },
+      "rdfs:comment": "A software function with its own deadline (planner, map server).",
+      "aion:monitoring": "observed",
+      "aion:category": "service"
+    },
+    {
+      "@id": "aion:Resource",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Entity"
+      },
+      "rdfs:comment": "A shared supply that components provide and consume. It is available while at least one provider is available.",
+      "aion:abstract": true,
+      "aion:monitoring": "derived"
+    },
+    {
+      "@id": "aion:ElectricalPower",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Resource"
+      },
+      "rdfs:comment": "An electrical supply rail.",
+      "aion:monitoring": "derived"
+    },
+    {
+      "@id": "aion:Capability",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Entity"
+      },
+      "rdfs:comment": "A function the machine can perform. It is derived from the entities it requires.",
+      "aion:monitoring": "derived"
+    },
+    {
+      "@id": "aion:requires_all",
+      "@type": "owl:ObjectProperty",
+      "rdfs:domain": {
+        "@id": "aion:Capability"
+      },
+      "rdfs:range": {
+        "@id": "aion:Entity"
+      },
+      "aion:dependent": "subject",
+      "aion:combine": "all",
+      "owl:inverseOf": {
+        "@id": "aion:required_by_all"
+      },
+      "rdfs:comment": "Every listed entity must be available."
+    },
+    {
+      "@id": "aion:required_by_all",
+      "@type": "owl:ObjectProperty",
+      "owl:inverseOf": {
+        "@id": "aion:requires_all"
+      }
+    },
+    {
+      "@id": "aion:requires_any",
+      "@type": "owl:ObjectProperty",
+      "rdfs:domain": {
+        "@id": "aion:Capability"
+      },
+      "rdfs:range": {
+        "@id": "aion:Entity"
+      },
+      "aion:dependent": "subject",
+      "aion:combine": "any",
+      "owl:inverseOf": {
+        "@id": "aion:required_by_any"
+      },
+      "rdfs:comment": "At least one listed entity must be available (redundant inputs)."
+    },
+    {
+      "@id": "aion:required_by_any",
+      "@type": "owl:ObjectProperty",
+      "owl:inverseOf": {
+        "@id": "aion:requires_any"
+      }
+    },
+    {
+      "@id": "aion:consumes",
+      "@type": "owl:ObjectProperty",
+      "rdfs:domain": {
+        "@id": "aion:Component"
+      },
+      "rdfs:range": {
+        "@id": "aion:Resource"
+      },
+      "aion:dependent": "subject",
+      "aion:combine": "all",
+      "owl:inverseOf": {
+        "@id": "aion:consumed_by"
+      },
+      "rdfs:comment": "The component can only operate while every resource it consumes is available."
+    },
+    {
+      "@id": "aion:consumed_by",
+      "@type": "owl:ObjectProperty",
+      "owl:inverseOf": {
+        "@id": "aion:consumes"
+      }
+    },
+    {
+      "@id": "aion:provides",
+      "@type": "owl:ObjectProperty",
+      "rdfs:domain": {
+        "@id": "aion:Component"
+      },
+      "rdfs:range": {
+        "@id": "aion:Resource"
+      },
+      "aion:dependent": "object",
+      "aion:combine": "any",
+      "owl:inverseOf": {
+        "@id": "aion:provided_by"
+      },
+      "rdfs:comment": "The resource is available while at least one of its providers is available."
+    },
+    {
+      "@id": "aion:provided_by",
+      "@type": "owl:ObjectProperty",
+      "owl:inverseOf": {
+        "@id": "aion:provides"
+      }
+    },
+    {
+      "@id": "aion:max_age_ticks",
+      "@type": "owl:DatatypeProperty",
+      "rdfs:domain": {
+        "@id": "aion:Component"
+      },
+      "rdfs:range": {
+        "@id": "xsd:integer"
+      },
+      "aion:min": 0,
+      "aion:max": 1000,
+      "rdfs:comment": "The oldest sample, in control ticks, that still counts as fresh."
+    },
+    {
+      "@id": "aion:freeze_sample",
+      "@type": "aion:ObservationEffect",
+      "aion:sample": "frozen",
+      "aion:detection": "after_max_age"
+    },
+    {
+      "@id": "aion:invalidate_sample",
+      "@type": "aion:ObservationEffect",
+      "aion:sample": "invalid",
+      "aion:detection": "immediate"
+    },
+    {
+      "@id": "aion:dropout",
+      "@type": "aion:FailureMode",
+      "aion:appliesTo": [
+        {
+          "@id": "aion:Component"
+        }
+      ],
+      "aion:effect": {
+        "@id": "aion:freeze_sample"
+      },
+      "rdfs:comment": "The component stops delivering samples."
+    },
+    {
+      "@id": "aion:stale",
+      "@type": "aion:FailureMode",
+      "aion:appliesTo": [
+        {
+          "@id": "aion:Component"
+        }
+      ],
+      "aion:effect": {
+        "@id": "aion:freeze_sample"
+      },
+      "rdfs:comment": "Samples keep a timestamp that no longer advances."
+    },
+    {
+      "@id": "aion:delay",
+      "@type": "aion:FailureMode",
+      "aion:appliesTo": [
+        {
+          "@id": "aion:Service"
+        }
+      ],
+      "aion:effect": {
+        "@id": "aion:freeze_sample"
+      },
+      "rdfs:comment": "A service misses its deadline and its last answer ages."
+    },
+    {
+      "@id": "aion:invalid",
+      "@type": "aion:FailureMode",
+      "aion:appliesTo": [
+        {
+          "@id": "aion:Component"
+        }
+      ],
+      "aion:effect": {
+        "@id": "aion:invalidate_sample"
+      },
+      "rdfs:comment": "The component flags its own output as invalid."
+    },
+    {
+      "@id": "aion:unavailable",
+      "@type": "aion:FailureMode",
+      "aion:appliesTo": [
+        {
+          "@id": "aion:Component"
+        }
+      ],
+      "aion:effect": {
+        "@id": "aion:invalidate_sample"
+      },
+      "rdfs:comment": "The component reports that it is not operating."
+    },
+    {
+      "@id": "aion:nominal",
+      "@type": "aion:FallbackAction",
+      "aion:reason": 0,
+      "aion:command": "pass",
+      "rdfs:comment": "The proposed speed, clamped to the machine's maximum."
+    },
+    {
+      "@id": "aion:zero_velocity_target",
+      "@type": "aion:FallbackAction",
+      "aion:reason": 1,
+      "aion:command": "zero",
+      "rdfs:comment": "Command zero speed; the plant brakes to a stop."
+    },
+    {
+      "@id": "aion:speed_limit",
+      "@type": "aion:FallbackAction",
+      "aion:reason": 2,
+      "aion:command": "cap",
+      "aion:parameter": "speed_limit_mm_s",
+      "rdfs:comment": "Cap the commanded speed while a capability is lost (protective slow-down)."
+    },
+    {
+      "@id": "aion:shape_component_has_freshness_limit",
+      "@type": "sh:NodeShape",
+      "sh:targetClass": {
+        "@id": "aion:Component"
+      },
+      "sh:property": {
+        "sh:path": {
+          "@id": "aion:max_age_ticks"
+        },
+        "sh:minCount": 1
+      },
+      "sh:severity": {
+        "@id": "sh:Violation"
+      },
+      "sh:message": "every component needs max_age_ticks, the freshness limit its samples are judged by"
+    },
+    {
+      "@id": "aion:shape_capability_has_requirement",
+      "@type": "sh:NodeShape",
+      "sh:targetClass": {
+        "@id": "aion:Capability"
+      },
+      "sh:property": {
+        "sh:path": {
+          "sh:alternativePath": {
+            "@list": [
+              {
+                "@id": "aion:requires_all"
+              },
+              {
+                "@id": "aion:requires_any"
+              }
+            ]
+          }
+        },
+        "sh:minCount": 1
+      },
+      "sh:severity": {
+        "@id": "sh:Violation"
+      },
+      "sh:message": "a capability must require at least one entity"
+    },
+    {
+      "@id": "aion:shape_resource_has_provider",
+      "@type": "sh:NodeShape",
+      "sh:targetClass": {
+        "@id": "aion:Resource"
+      },
+      "sh:property": {
+        "sh:path": {
+          "sh:inversePath": {
+            "@id": "aion:provides"
+          }
+        },
+        "sh:minCount": 1
+      },
+      "sh:severity": {
+        "@id": "sh:Violation"
+      },
+      "sh:message": "a resource that nothing provides can never be available"
+    },
+    {
+      "@id": "aion:shape_power_source_provides",
+      "@type": "sh:NodeShape",
+      "sh:targetClass": {
+        "@id": "aion:PowerSource"
+      },
+      "sh:property": {
+        "sh:path": {
+          "@id": "aion:provides"
+        },
+        "sh:minCount": 1
+      },
+      "sh:severity": {
+        "@id": "sh:Warning"
+      },
+      "sh:message": "a power source that provides no resource affects nothing"
+    },
+    {
+      "@id": "aion:rule_acyclic_dependencies",
+      "@type": "aion:StructuralRule",
+      "sh:severity": {
+        "@id": "sh:Violation"
+      },
+      "sh:message": "dependencies must not form a cycle"
+    },
+    {
+      "@id": "aion:rule_control_gates_are_capabilities",
+      "@type": "aion:StructuralRule",
+      "sh:severity": {
+        "@id": "sh:Violation"
+      },
+      "sh:message": "control.requires and every control.degraded[].when_lost must name a capability"
+    },
+    {
+      "@id": "aion:rule_influences_control",
+      "@type": "aion:StructuralRule",
+      "sh:severity": {
+        "@id": "sh:Warning"
+      },
+      "sh:message": "this entity has no effect on any control decision"
+    }
+  ]
+}

@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-React + TypeScript + Vite (confirmed by the user). Planned libraries: React Flow for the machine graph, SVG/Canvas for the warehouse twin, Recharts for run comparisons. Backend contract is FastAPI per the AION handbook; during the UI-first phase the app runs against a typed mock API that mirrors those endpoints exactly.
+React + TypeScript + Vite (confirmed by the user). Planned libraries: React Flow for the machine graph, SVG/Canvas for the warehouse twin, Recharts for run comparisons. Backend contract is FastAPI per the AION handbook. During the UI-first phase the app ran against a typed mock API that mirrors those endpoints. The team then implemented that route set in Node (`host/src/server.ts`), sharing `@aion/engine` with Studio, and Studio now runs live against it.
 
 ## Users
 
