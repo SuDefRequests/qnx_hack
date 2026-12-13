@@ -2,6 +2,15 @@
 
 These contracts are frozen. Changing any of them needs a version bump and a review by the whole team.
 
+**Current version: 2** (2026-12-14). Version 2 came with the ontology-first knowledge graph (`ontology/aion-core.yaml`). What changed from version 1:
+
+- `HELLO` and the native `StepRequest`/`InfoRequest` carry version `2`. A version 1 peer is refused.
+- Node order now includes resources (section 3).
+- `reason` is no longer a fixed enum in `protocol.hpp`. Each value is an ontology action, and the generated `enum Reason` in `capabilities.hpp` numbers them (section 4).
+- The bridge and the host also check that a reply is *consistent* with the compiled rules, not just in range (`reply_consistent`, `checkReply`).
+
+> The version bump was made during the ontology work and still needs the team review this file asks for.
+
 ## 1. Host ↔ guest TCP line protocol (port 7070)
 
 - ASCII, one message per line, terminated by `\n`. Lines are at most 4096 bytes.
@@ -12,9 +21,9 @@ These contracts are frozen. Changing any of them needs a version bump and a revi
 | Direction | Line | Notes |
 |---|---|---|
 | host → guest | `HELLO` | First line on every connection |
-| guest → host | `HELLO 1 <spec_hash> <build_id>` | `spec_hash` is 64 lowercase hex characters. `build_id` matches `[A-Za-z0-9._-]{1,64}`. The host refuses a mismatched hash. |
+| guest → host | `HELLO 2 <spec_hash> <build_id>` | `spec_hash` is 64 lowercase hex characters. `build_id` matches `[A-Za-z0-9._-]{1,64}`. The host refuses a mismatched hash. |
 | host → guest | `STEP <id> <tick> <valid_mask> <last_0> … <last_{n-1}> <proposed_mm_s>` | `last_i` follows component order (alphabetical) and is `-1` if the component was never sampled. `tick` is 0..1,000,000. |
-| guest → host | `OK <id> <tick> <available_mask> <target_mm_s> <reason> <eval_ns> <ipc_ns>` | `eval_ns` is measured inside the supervisor with `ClockCycles`. `ipc_ns` is the bridge's `MsgSend` round trip. |
+| guest → host | `OK <id> <tick> <available_mask> <target_mm_s> <reason> <eval_ns> <ipc_ns>` | `reason` is 0..15 on the wire (see section 4). `eval_ns` is measured inside the supervisor with `ClockCycles`. `ipc_ns` is the bridge's `MsgSend` round trip. |
 | guest → host | `ERR <id> <code> <ipc_ns>` | The command is implicitly zero. `id` is `0` if it couldn't be parsed. |
 | host → guest | `SYS` | Asks for the guest's identity |
 | guest → host | `SYS <sysname> <release> <machine> <nodename>` | Fields come from the guest's `uname()` and are reduced to `[A-Za-z0-9._-]`. |
@@ -28,14 +37,17 @@ ERR codes (`runtime/include/protocol.hpp`, `engine/src/wire.ts`):
 | 2 | IPC_TIMEOUT | `MsgSend` exceeded `IPC_TIMEOUT_NS` (`TimerTimeout`) |
 | 3 | IPC_ERROR | Any other `MsgSend` failure |
 | 4 | SUPERVISOR_UNAVAILABLE | `name_open` failed or the supervisor died. The bridge reopens on the next request. |
-| 5 | BAD_SUPERVISOR_REPLY | The reply's id, tick, mask, target or reason is inconsistent |
+| 5 | BAD_SUPERVISOR_REPLY | The reply's id or tick doesn't match, or `aion::reply_consistent` rejects its mask, target or reason |
 | 6 | UNKNOWN_COMMAND | Verb other than HELLO / STEP / SYS / QUIT |
 | 7 | SPEC_MISMATCH | The bridge and supervisor were built from different specs |
 
 How the host handles replies (`engine/src/policy.ts` `checkReply`, `host/src/qnx.ts`):
 
 - A reply whose id or tick doesn't match, whose mask has high bits set, or whose target is out of range becomes `MALFORMED` with a zero command.
-- An `OK` line that commands motion its own mask forbids is zeroed and counted as a policy violation.
+- A reply with an unknown reason (`bad_reason`), or a mask that contradicts the compiled rules (`mask_inconsistent`), also becomes `MALFORMED`. An example of a contradiction is `navigation` set while `planner` is clear.
+- The host recomputes the command from the reply's own mask with the compiled command law (`commandFor`).
+  - A reply that commands more than the law allows is zeroed, given the on-loss reason, and counted as a policy violation.
+  - A lower target, or a different reason, is also counted as a violation, but the lower target is kept.
 - A read timeout (500 ms), a socket error or an unsolicited line closes the link. The run is then recorded as `DISCONNECTED`/`FAILED` and the plant is frozen. The host never switches silently to host-side evaluation.
 
 ## 2. Native ABI between QNX processes (`runtime/include/protocol.hpp`)
@@ -48,6 +60,23 @@ How the host handles replies (`engine/src/policy.ts` `checkReply`, `host/src/qnx
 
 ## 3. Node order and masks
 
-- Components are ordered alphabetically, then capabilities in deterministic topological order with a lexicographic tie-break. The order is recorded in `generated/graph.json` and the `enum Node` in `generated/capabilities.hpp`.
+- The order is:
+  1. components, alphabetically;
+  2. resources, alphabetically;
+  3. capabilities, in deterministic topological order with a lexicographic tie-break.
+
+  The order is recorded in `generated/graph.json` and the `enum Node` in `generated/capabilities.hpp`. For `warehouse_bot` it is: battery, bumper, imu, lidar, motor, planner, drive_power, collision_guard, localization, locomotion, navigation (11 bits).
 - Bit `i` of `available_mask` refers to node index `i`. Bit `i` of `valid_mask` refers to component index `i`.
 - All values are integers: logical ticks of 20 ms, and speeds in mm/s.
+
+## 4. Reason codes
+
+Reasons are the `actions` of the ontology (`ontology/aion-core.yaml`). MORPHEUS emits them as `enum Reason` and `REASON_MAX` in `capabilities.hpp`.
+
+| Code | Action | Command |
+|---|---|---|
+| 0 | `nominal` | target = min(proposed, max_speed_mm_s) |
+| 1 | `zero_velocity_target` | target = 0 (the control gate `control.requires` is lost) |
+| 2 | `speed_limit` | target = min(proposed, `speed_limit_mm_s`) while a `control.degraded` capability is lost |
+
+When the gate is lost, the `on_loss` action wins. Otherwise every active degraded rule caps the target, and the lowest cap names the reason.

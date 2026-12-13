@@ -160,18 +160,57 @@ Branch `feat/studio-dev`. Updated 2026-12-14, 00:40 IST.
   - E06: 10,000 / 10,000 / 3,000 samples, with 0 timeouts, errors, wrong replies or deadline misses.
   - E07: supervisor kill → 251 error ticks, all with target 0, then recovery; bridge kill and host close → FAILED, with the plant frozen.
 
+## Ontology-first architecture (2026-12-14)
+
+The team's architectural requirement made the ontology the foundation. Before this change, AION had only a typed spec with `all_of`/`any_of` dependencies, and no ontology layer. It now has five layers, described in [docs/ontology.md](ontology.md):
+
+- **Ontology:** `ontology/aion-core.yaml` (aion-core@1), exported as OWL/SHACL JSON-LD.
+- **Knowledge graph:** `specifications/warehouse_bot.yaml` schema 2. It has 11 nodes and adds a bumper, `collision_guard`, and battery → `drive_power` → motor.
+- **MORPHEUS:** generates the plan, the command law and the reply checks as C++.
+- **Runtime:** the supervisor runs the generated `command()`, and the bridge checks `reply_consistent()`. Protocol version 2.
+- **CHRONOS:** the temporal knowledge graph. It explains losses, finds minimal repairs, and plans counterfactual forks. It is served by the host at `/runs/:id/chronos` and shown in Studio's Time Debugger.
+
+Commits:
+- `811c64a`: implementation.
+- `a7e8717`: fixes a bridge compile error (`aion::proto::VERSION`) that q++ caught on the first build, before anything was deployed.
+
+Tests:
+- Engine: 48, including a new `ontology.test.ts`.
+- Host: 15.
+- Studio: 6.
+- Typecheck is clean.
+
+While writing the tests we found and fixed a C++ precedence bug in the generated reply check. A rule with both `requires_all` and `requires_any` emitted `ok[X] == a && (b || c)`; it now emits `ok[X] == (a && (b || c))`. The bug was found before any such rule was deployed.
+
+Official results on clean build `qnx800-x86_64-a7e87172ed` ([evidence](evidence/2026-12-14-ontology-experiments.md), [raw](../benchmarks/results/2026-12-14/)):
+
+- **Generated tests:** `policy_tests` 122/122 on QNX.
+- **E01–E07 and E09:** 13/13 PASS.
+  - E09 is new and goes beyond the handbook.
+  - Battery loss takes down exactly the inferred set on the first faulted tick.
+  - Bumper loss caps speed at 300 mm/s (reason 2) for 100 ticks without stopping.
+- **E08:** PASS. The fresh clone's regenerated code is identical, its binaries have the same sha256, and E02 matched 0/493.
+- **E06 RTT:**
+  - back-to-back: p50 1.67 µs, p99 21.6 µs;
+  - paced: p50 20.1 µs, p99 165 µs, max 712 µs.
+- Every pass criterion is computed before the run, from the ontology inference.
+
+Not yet reviewed:
+- `contracts/wire.md` says protocol changes need a team review. The version 2 bump has not had that review.
+- The team briefing artifact still describes the 8-node, pre-ontology system.
+
 ## Not done yet
 
 **Step 6: release (in progress)**
 - LICENSE: Apache-2.0, approved by the team on 2026-12-14. Added the canonical text from apache.org, plus a `NOTICE` stating that no QNX software is included. `"license": "Apache-2.0"` is set in every package.
 - README rewritten for the integrated system: what works (with evidence links), how it works, local and live quick starts, experiments, limits, layout.
 - `PRODUCT.md`'s FastAPI note is corrected (the route set is implemented in Node). `handover.md` is marked historical.
-- **Blocked: push.** `git push -u origin feat/studio-dev` was refused (HTTP 403): the GitHub account `knightspan` has no write access to `SuDefRequests/qnx_hack`. The repo owner must grant access. The branch exists only on the dev laptop.
+- **Push to `SuDefRequests/qnx_hack` refused (HTTP 403).** The GitHub account `knightspan` has no write access there. On 2026-12-14 the user asked to publish the work to `https://github.com/knightspan/aion-qnx` instead (remote `aion`).
 - The live browser checks in Step 4 used a throwaway script that is not in the repo. The Studio unit tests cover the client and loader, but not the views.
 
 ## Blockers
 
-- Push to `origin` refused (403) for account `knightspan`; needs write access from the repo owner.
+- Push to `origin` (`SuDefRequests/qnx_hack`) refused (403) for account `knightspan`. The work is published to `knightspan/aion-qnx` instead.
 - None for QNX. Note: C: has only about 3.5 GB free.
 
 ## Target notes
@@ -184,7 +223,7 @@ Branch `feat/studio-dev`. Updated 2026-12-14, 00:40 IST.
 
 - Verified: port 7070 on the guest is reachable from the host over VMware NAT.
 - Verified: `name_attach` is permitted in this image (`--secpol` is off by default).
-- Not verified: why MsgSend latency is higher on paced runs than on back-to-back runs. The difference itself is measured by E06: p50 36.8 µs paced vs 2.66 µs back-to-back. The cause is still unknown: guest idle states and VM vCPU descheduling between 20 ms steps are guesses, and no claim is made.
+- Not verified: why MsgSend latency is higher on paced runs than on back-to-back runs. The difference itself is measured by E06. On 2026-12-13 the p50 was 36.8 µs paced vs 2.66 µs back-to-back; on 2026-12-14 it was 20.1 µs vs 1.67 µs. The cause is still unknown: guest idle states and VM vCPU descheduling between 20 ms steps are guesses, and no claim is made.
 - E06 numbers come from a 2-vCPU VM on VMware with Hyper-V present on the host. They are not hard real-time results and are not compared with any other OS.
 
 ## Next task

@@ -1,6 +1,6 @@
 # AION experiments and benchmarks
 
-This folder holds the handbook experiments E01–E08, run against the real QNX 8.0 guest, along with their raw results. Each dated folder under `results/` is a single run of the harness. It contains the raw per-tick traces, the raw IPC samples, a machine-readable summary and the reproducibility log. Every number in a summary can be recomputed from the CSV files beside it.
+This folder holds the handbook experiments E01–E08, plus E09 (beyond the handbook), run against the real QNX 8.0 guest, along with their raw results. Each dated folder under `results/` is a single run of the harness. It contains the raw per-tick traces, the raw IPC samples, a machine-readable summary and the reproducibility log. Every number in a summary can be recomputed from the CSV files beside it.
 
 > **Scope.** All measurements come from a QNX 8.0 x86_64 VM on a desktop hypervisor (VMware Workstation, nested virtualization off, Hyper-V present on the host). They show that the closed loop works and fails safe. They give an order-of-magnitude view of IPC latency on this machine. They are **not** hard real-time results and are not a comparison with any other OS.
 
@@ -11,7 +11,7 @@ Prerequisites: the guest is up and reachable over SSH (guest image and SSH setup
 ```bash
 scripts\build_qnx.bat                       # Windows cmd: builds aion_supervisor, aion_bridge, policy_tests, policy_bench
 bash scripts/qnx_start.sh --deploy          # copies binaries to the guest and starts supervisor + bridge
-npm run experiments -- --out benchmarks/results/<date>          # E01–E07
+npm run experiments -- --out benchmarks/results/<date>          # E01–E07 and E09
 npm run experiments -- --only E02,E06       # subset
 npm run experiments:e08 -- benchmarks/results/<date> [commit]   # E08, reproduces E02 from a fresh clone
 ```
@@ -47,6 +47,9 @@ Trace columns:
 | E06 | Native IPC benchmark (`runtime/bench/policy_bench.cpp`) | 0 timeouts, error replies and wrong replies; deadline misses and percentiles reported |
 | E07 | Robustness: supervisor killed then restarted, bridge killed, host link closed | Errors reported as such; zero command on every error tick; no stale command applied; run ends FAILED or recovers |
 | E08 | Fresh clone → `compile:spec` → tests → build → deploy → `policy_tests` → E02 | Generated code identical to the committed copy; E02 tuples identical to the reference run |
+| E09 (beyond the handbook) | Ontology execution: battery `unavailable` 200–240, and bumper `invalid` 150–250 | Battery: the guest loses exactly the set the ontology inference predicts (battery → drive_power → motor → locomotion → navigation) on the first faulted tick. Bumper: target = min(proposed, 300) with reason 2 (`speed_limit`) on every faulted tick, navigation stays available, and nominal returns after the window |
+
+From 2026-12-14 on, the expected detection tick for E02, E03 and E09 comes from the ontology inference (`max_age_ticks` for `freeze_sample` failure modes, 0 for `invalidate_sample`), computed before the run. The `.log` files are ignored by `.gitignore`, so the official ones are added with `git add -f`.
 
 Runs E01–E05 run the policy on QNX at full speed. The plant model advances one 20 ms tick per guest reply, so a run takes less than its simulated time. Run E07 is paced at 20 ms per tick, so that the kill or close lands mid-run in wall-clock time.
 

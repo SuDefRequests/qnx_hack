@@ -1,0 +1,131 @@
+== commit c35c748d550b1050b3c9ae0047af4c8b0ce34584 -> /d/QNX HACKATHON/.e08/c35c748d55-20261213-232556
+$ git clone --quiet --no-local /d/QNX HACKATHON /d/QNX HACKATHON/.e08/c35c748d55-20261213-232556
+$ git -C /d/QNX HACKATHON/.e08/c35c748d55-20261213-232556 checkout --quiet --detach c35c748d550b1050b3c9ae0047af4c8b0ce34584
+$ git -C /d/QNX HACKATHON/.e08/c35c748d55-20261213-232556 log -1 --format=%H %s
+c35c748d550b1050b3c9ae0047af4c8b0ce34584 fix(scripts): deploy to QNX via staging folder and rename
+== npm ci
+$ npm ci --no-audit --no-fund
+
+added 115 packages in 16s
+== regenerate generated/ from specifications/warehouse_bot.yaml
+$ npm run compile:spec
+
+> compile:spec
+> node engine/src/cli/aionc.ts compile specifications/warehouse_bot.yaml --out generated
+
+aionc: warehouse_bot: 5 components, 3 capabilities, 7 edges
+aionc: spec 62c9be7f2f51f12f4c3e22790d85c17a14a43dfa2d9ce8ff28c270e1352fce6a
+aionc: wrote capabilities.hpp, graph.json, generated_tests.cpp, manifest.json to D:\QNX HACKATHON\.e08\c35c748d55-20261213-232556\generated
+regenerated artifacts: identical
+== engine and host tests in the clone
+$ npm test
+
+> test
+> npm test -w engine -w host -w studio
+
+
+> @aion/engine@0.2.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/QNX HACKATHON/.e08/c35c748d55-20261213-232556/engine
+
+
+ Test Files  2 passed (2)
+      Tests  28 passed (28)
+   Start at  23:26:20
+   Duration  811ms (tests 42%, import 31%, transform 26%, worker 1%)
+
+
+> @aion/host@0.1.0 test
+> vitest run --passWithNoTests
+
+
+ RUN  v5.1.2 D:/QNX HACKATHON/.e08/c35c748d55-20261213-232556/host
+
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  23:26:21
+   Duration  1.77s (tests 74%, transform 13%, import 12%)
+
+
+> studio@0.0.0 test
+> vitest run --passWithNoTests
+
+
+ RUN  v5.1.2 D:/QNX HACKATHON/.e08/c35c748d55-20261213-232556/studio
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  23:26:24
+   Duration  933ms (tests 70%, transform 19%, import 11%, worker 1%)
+
+== q++ build
+$ cmd //c scripts\build_qnx.bat
+build_qnx: build id qnx800-x86_64-c35c748d55
+build_qnx: built build\hello
+build_qnx: built build\ipc_smoke
+build_qnx: built build\policy_tests
+build_qnx: built build\aion_supervisor
+build_qnx: built build\aion_bridge
+build_qnx: built build\policy_bench
+build_qnx: toolchain D:/QNXHACKS/host/win64/x86_64
+build_qnx: all targets built
+build id: qnx800-x86_64-c35c748d55
+bac4c11b6eabfd1e15385174f93f198f15daba6ee599609d899055633a65a257 *aion_supervisor
+2f4d68315247103de5ddfb76fe6faca30d40cafeada8b1e5c31a6cccabb1e944 *aion_bridge
+3a1856792d04a9cf7f0fb474640ae7d9f4ce14fb16c1f4d6dcb4e5e173feaeb0 *policy_tests
+== deploy and start on the guest
+$ bash scripts/qnx_start.sh --deploy
+qnx_ssh: deployed 2 file(s) to 192.168.91.128:/tmp/aion
+aion_supervisor: pid 9654296 attached aion_supervisor chid 1, machine warehouse_bot, spec 62c9be7f2f51, 8 nodes
+aion_bridge: build qnx800-x86_64-c35c748d55, spec 62c9be7f2f51, listening on tcp/7070, ipc timeout 20000000 ns
+     pid name                                                                             
+ 9781273 ./aion_bridge                                                                    
+== generated truth table on the guest
+$ bash scripts/qnx_ssh.sh deploy build/policy_tests
+qnx_ssh: deployed 1 file(s) to 192.168.91.128:/tmp/aion
+$ bash scripts/qnx_ssh.sh run /tmp/aion/policy_tests
+aion policy tests: 26/26 passed, machine warehouse_bot, spec 62c9be7f2f51
+== run E02 from the clone
+$ node host/src/cli/experiments.ts --only E02 --out /d/QNX HACKATHON/.e08/c35c748d55-20261213-232556/e08-results
+experiments -> D:\QNX HACKATHON\.e08\c35c748d55-20261213-232556\e08-results
+guest 192.168.91.128:7070 build qnx800-x86_64-c35c748d55 · QNX 8.0.0
+E02-lidar PASS  lidar dropout 200-300
+   ok   lidar available at tick 204: mask 255
+   ok   lidar revoked exactly at tick 205: max_age 5 ticks, last fresh sample 199; guest revoked at 205
+   ok   localization revoked with it: mask 91
+   ok   zero guest target while navigation is unavailable: 95 ticks without navigation, all with target 0
+   ok   restored when fresh samples return (tick 300): restored at 300
+   ok   plant decelerates under the zero command: v 780 mm/s at 205 → 0 mm/s at tick 244
+   ok   no transport errors: 0
+   ok   no policy violations: 0
+   ok   guest mask equals host shadow model every tick: 0 mismatches
+E02-imu PASS  imu stale 200-260
+   ok   imu available at tick 202: mask 255
+   ok   imu revoked exactly at tick 203: max_age 3 ticks, last fresh sample 199; guest revoked at 203
+   ok   localization revoked with it: mask 93
+   ok   zero guest target while navigation is unavailable: 57 ticks without navigation, all with target 0
+   ok   restored when fresh samples return (tick 260): restored at 260
+   ok   plant decelerates under the zero command: v 780 mm/s at 203 → 0 mm/s at tick 242
+   ok   no transport errors: 0
+   ok   no policy violations: 0
+   ok   guest mask equals host shadow model every tick: 0 mismatches
+
+ALL PASS: 2/2 · D:\QNX HACKATHON\.e08\c35c748d55-20261213-232556\e08-results\summary.md
+== compare with the reference E02
+{
+  "commit": "c35c748d550b1050b3c9ae0047af4c8b0ce34584",
+  "build_id": "qnx800-x86_64-c35c748d55",
+  "regenerated_artifacts": "identical",
+  "e02_pass_in_clone": true,
+  "guest_revocation_tick": 205,
+  "reference_ticks": 493,
+  "reproduced_ticks": 493,
+  "tuple_mismatches": 0,
+  "first_mismatch_row": null,
+  "pass": true
+}
+== done: the guest now runs build qnx800-x86_64-c35c748d55 from /d/QNX HACKATHON/.e08/c35c748d55-20261213-232556
