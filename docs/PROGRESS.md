@@ -1,6 +1,6 @@
 # AION progress
 
-Branch `feat/studio-dev`. Updated 2026-12-13, 23:30 IST.
+Branch `feat/studio-dev`. Updated 2026-12-14, 00:10 IST.
 
 ## Completed
 
@@ -41,7 +41,9 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 23:30 IST.
 | `npm test`: host now asserts `scenarioId` and the "+ live fault" relabel | **pass** (43 total with engine) |
 | Studio `tsc -b` + `vite build`, live and local modes driven in Chrome | **pass** (see Step 4). Lint: 11 warnings; 7 were already there; 3 new are set-state-in-effect in the Digital Twin's live follow, 1 is fast-refresh on the provider. |
 | `npm test`: Studio, 6 tests (`client.test.ts`): run-id display, runtime mapping, host error → `ApiError` (incl. unreachable host), `waitForRun` waits for the stored run *and* the free slot, lost run → 409, local workspace labelled SIMULATED with the fault → fork flow. Root `npm test` / `npm run typecheck` now include Studio. | **pass** (49 total) |
-| E01–E07 trial runs with `npm run experiments` against the QNX guest (build `qnx800-x86_64-c8d09acc6b-dirty`) | **all pass** (trial only; official results pending, see Step 5) |
+| E01–E07 trial runs with `npm run experiments` against the QNX guest (build `qnx800-x86_64-c8d09acc6b-dirty`) | **all pass** (trials) |
+| **Official E01–E07** on clean build `qnx800-x86_64-2198e59f48` | **11/11 pass**. See [evidence](evidence/2026-12-13-experiments.md) |
+| **E08** from a fresh clone at `c35c748` | **pass**: regenerated identical, tests pass, 26/26 on QNX, E02 reproduced 0/493 mismatches. The first attempt at `2198e59` failed at deploy; this was fixed, see Step 5 |
 
 **QNX target and first native execution** ([evidence](evidence/2026-12-13-first-qnx-run.md))
 - QNX SDP 8.0 (Build 141) is installed at `D:\QNXHACKS`. The q++ / GCC 12.2.0 `gcc_ntox86_64` toolchain works.
@@ -130,7 +132,7 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 23:30 IST.
 - Host run ids are shown in short form (`160321-5fca`); the full id is kept in data and URLs.
 - **Checked live in Chrome against QNX:** boot from an empty store recorded the demo set on QNX. A real-time LiDAR run in the twin was revoked at 205 (mask `01011011`, target 0). A motor fault was injected mid-run. Replay on QNX gave 493/493. The experiment ran on QNX with 0 violations, shadow mismatches or link errors. No console errors. Local mode was also checked: everything labelled SIMULATED, no errors.
 
-**Step 5: experiments (tooling done; official results pending)** ([method](../benchmarks/README.md))
+**Step 5: experiments E01–E08** ([evidence](evidence/2026-12-13-experiments.md), [method](../benchmarks/README.md), [raw results](../benchmarks/results/2026-12-13/))
 - `runtime/bench/policy_bench.cpp` (`policy_bench`, E06): native QNX client of `aion_supervisor`.
   - Checks the spec hash, then sends fresh-input STEP requests under a 20 ms `TimerTimeout`, discarding warm-up.
   - Validates every reply (mask, target, status). Timeouts, errors and wrong replies are counted separately.
@@ -144,7 +146,12 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 23:30 IST.
   - The bridge now polls the listening socket too; a waiting newer client replaces the old one ("newest connection wins", `contracts/wire.md`).
   - `SO_KEEPALIVE` is set on client sockets.
   - Verified on the guest: client A was closed with "newer client waiting; closing this one" and client B was served.
-- Trial results on the guest (build `c8d09acc6b-dirty`, not yet the official record):
+- **Official run:** E01–E07 11/11 pass on `qnx800-x86_64-2198e59f48`. E08 passes at `c35c748`.
+  - E06 back-to-back RTT: p50 2.66 µs, p99 40.1 µs, max 301 µs.
+  - E06 paced (20 ms) RTT: p50 36.8 µs, p99 337 µs, max 3.58 ms.
+  - All E06 configurations had 0 timeouts, errors or deadline misses.
+- **Bug found by E08 and fixed (`c35c748`):** the first E08 deploy failed intermittently, with `scp: dest open … Failure`, because QNX would not overwrite a binary that had only just stopped. The deploy now uploads to `/tmp/aion/.incoming` and renames into place, and `qnx_start.sh` waits for the processes to exit. The first attempt's log is kept as `E08-attempt1.log`.
+- Earlier trial results on the guest (build `c8d09acc6b-dirty`):
   - E01: mask 255 on 396/396 ticks.
   - E02: LiDAR revoked at 205 (= 200 + 5), IMU at 203.
   - E03: motor at 200, planner at 202.
@@ -155,7 +162,6 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 23:30 IST.
 
 ## Not done yet
 
-- **Step 5 record:** commit the tooling, rebuild from the clean commit, run E01–E07 into `benchmarks/results/2026-12-13/`, run E08 against it, and write the evidence page.
 - **Step 6:** LICENSE (team to confirm Apache-2.0), README, video, Devpost.
 - The live browser checks in Step 4 used a throwaway script that is not in the repo. The Studio unit tests cover the client and loader, but not the views.
 
@@ -173,9 +179,16 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 23:30 IST.
 
 - Verified: port 7070 on the guest is reachable from the host over VMware NAT.
 - Verified: `name_attach` is permitted in this image (`--secpol` is off by default).
-- Not verified: why MsgSend latency is higher on real-time-paced runs (p50 15–19 µs) than on back-to-back runs (about 3–4 µs). E06 now measures both natively (`b2b` vs `paced`), so the difference itself is measured. The cause is still unknown: guest idle states and VM vCPU descheduling between 20 ms steps are guesses, and no claim is made.
+- Not verified: why MsgSend latency is higher on paced runs than on back-to-back runs. The difference itself is measured by E06: p50 36.8 µs paced vs 2.66 µs back-to-back. The cause is still unknown: guest idle states and VM vCPU descheduling between 20 ms steps are guesses, and no claim is made.
 - E06 numbers come from a 2-vCPU VM on VMware with Hyper-V present on the host. They are not hard real-time results and are not compared with any other OS.
 
 ## Next task
 
-Finish Step 5. Commit the tooling, rebuild and deploy the clean commit, run `npm run experiments -- --out benchmarks/results/2026-12-13`, then `npm run experiments:e08 -- benchmarks/results/2026-12-13`. Write `docs/evidence/2026-12-13-experiments.md` from the generated summary.
+Step 6, the release:
+
+- LICENSE, after the team confirms Apache-2.0.
+- README covering what AION is, quick start, architecture, reproduction and limits.
+- Demo video.
+- Devpost entry.
+
+Team decisions are needed on the license, on pushing `feat/studio-dev`, and on who submits.
