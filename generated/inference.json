@@ -1,0 +1,455 @@
+{
+  "spec_hash": "9c466d44b5ecc4d86b6d6e6b78c062d9d5c521d734e1ca1d7567ba908a02b3b9",
+  "types": {
+    "battery": [
+      "PowerSource",
+      "Component",
+      "Entity"
+    ],
+    "bumper": [
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "imu": [
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "lidar": [
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "motor": [
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "planner": [
+      "Service",
+      "Component",
+      "Entity"
+    ],
+    "drive_power": [
+      "ElectricalPower",
+      "Resource",
+      "Entity"
+    ],
+    "collision_guard": [
+      "Capability",
+      "Entity"
+    ],
+    "localization": [
+      "Capability",
+      "Entity"
+    ],
+    "locomotion": [
+      "Capability",
+      "Entity"
+    ],
+    "navigation": [
+      "Capability",
+      "Entity"
+    ]
+  },
+  "triples": [
+    {
+      "s": "battery",
+      "p": "provides",
+      "o": "drive_power",
+      "inferred": false
+    },
+    {
+      "s": "collision_guard",
+      "p": "requires_all",
+      "o": "bumper",
+      "inferred": false
+    },
+    {
+      "s": "localization",
+      "p": "requires_all",
+      "o": "imu",
+      "inferred": false
+    },
+    {
+      "s": "localization",
+      "p": "requires_all",
+      "o": "lidar",
+      "inferred": false
+    },
+    {
+      "s": "locomotion",
+      "p": "requires_all",
+      "o": "motor",
+      "inferred": false
+    },
+    {
+      "s": "motor",
+      "p": "consumes",
+      "o": "drive_power",
+      "inferred": false
+    },
+    {
+      "s": "navigation",
+      "p": "requires_all",
+      "o": "localization",
+      "inferred": false
+    },
+    {
+      "s": "navigation",
+      "p": "requires_all",
+      "o": "locomotion",
+      "inferred": false
+    },
+    {
+      "s": "navigation",
+      "p": "requires_all",
+      "o": "planner",
+      "inferred": false
+    },
+    {
+      "s": "bumper",
+      "p": "required_by_all",
+      "o": "collision_guard",
+      "inferred": true
+    },
+    {
+      "s": "drive_power",
+      "p": "consumed_by",
+      "o": "motor",
+      "inferred": true
+    },
+    {
+      "s": "drive_power",
+      "p": "provided_by",
+      "o": "battery",
+      "inferred": true
+    },
+    {
+      "s": "imu",
+      "p": "required_by_all",
+      "o": "localization",
+      "inferred": true
+    },
+    {
+      "s": "lidar",
+      "p": "required_by_all",
+      "o": "localization",
+      "inferred": true
+    },
+    {
+      "s": "localization",
+      "p": "required_by_all",
+      "o": "navigation",
+      "inferred": true
+    },
+    {
+      "s": "locomotion",
+      "p": "required_by_all",
+      "o": "navigation",
+      "inferred": true
+    },
+    {
+      "s": "motor",
+      "p": "required_by_all",
+      "o": "locomotion",
+      "inferred": true
+    },
+    {
+      "s": "planner",
+      "p": "required_by_all",
+      "o": "navigation",
+      "inferred": true
+    }
+  ],
+  "upstream": {
+    "battery": [],
+    "bumper": [],
+    "collision_guard": [
+      "bumper"
+    ],
+    "drive_power": [
+      "battery"
+    ],
+    "imu": [],
+    "lidar": [],
+    "localization": [
+      "imu",
+      "lidar"
+    ],
+    "motor": [
+      "battery",
+      "drive_power"
+    ],
+    "locomotion": [
+      "battery",
+      "drive_power",
+      "motor"
+    ],
+    "planner": [],
+    "navigation": [
+      "battery",
+      "drive_power",
+      "imu",
+      "lidar",
+      "localization",
+      "motor",
+      "locomotion",
+      "planner"
+    ]
+  },
+  "downstream": {
+    "battery": [
+      "drive_power",
+      "motor",
+      "locomotion",
+      "navigation"
+    ],
+    "bumper": [
+      "collision_guard"
+    ],
+    "collision_guard": [],
+    "drive_power": [
+      "motor",
+      "locomotion",
+      "navigation"
+    ],
+    "imu": [
+      "localization",
+      "navigation"
+    ],
+    "lidar": [
+      "localization",
+      "navigation"
+    ],
+    "localization": [
+      "navigation"
+    ],
+    "motor": [
+      "locomotion",
+      "navigation"
+    ],
+    "locomotion": [
+      "navigation"
+    ],
+    "planner": [
+      "navigation"
+    ],
+    "navigation": []
+  },
+  "singleFailures": [
+    {
+      "component": "battery",
+      "lost": [
+        "battery",
+        "motor",
+        "drive_power",
+        "locomotion",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "bumper",
+      "lost": [
+        "bumper",
+        "collision_guard"
+      ],
+      "action": "speed_limit",
+      "targetMmS": 300
+    },
+    {
+      "component": "imu",
+      "lost": [
+        "imu",
+        "localization",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "lidar",
+      "lost": [
+        "lidar",
+        "localization",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "motor",
+      "lost": [
+        "motor",
+        "locomotion",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "planner",
+      "lost": [
+        "planner",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    }
+  ],
+  "detection": [
+    {
+      "component": "battery",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "battery",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "battery",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "battery",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "bumper",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "bumper",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "bumper",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "bumper",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "imu",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "imu",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "imu",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "imu",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "lidar",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "lidar",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "lidar",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "lidar",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "motor",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "motor",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "motor",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "motor",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "planner",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "planner",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "planner",
+      "failureMode": "delay",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "planner",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "planner",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    }
+  ]
+}

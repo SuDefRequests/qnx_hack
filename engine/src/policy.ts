@@ -1,4 +1,4 @@
-import { evaluate } from "./evaluate.ts";
+import { commandFor, evaluate, maskConsistent } from "./evaluate.ts";
 import type { MachineGraph, MachineSpec, Samples, TransportStatus } from "./spec.ts";
 
 /**
@@ -23,7 +23,8 @@ export interface PolicyReply {
   /** Evaluated node mask (bit = graph node index). Null unless status is OK. */
   availableMask: bigint | null;
   targetMmS: number;
-  reason: 0 | 1 | null;
+  /** Ontology action reason code (0 nominal); null unless status is OK. */
+  reason: number | null;
   evalNs: number | null;
   ipcNs: number | null;
   errorCode?: string;
@@ -119,9 +120,10 @@ export interface CheckedReply {
 
 /**
  * Host-side acceptance of a policy reply (handbook p.14/16): the echoed id
- * and tick must match, the mask must fit the graph, the target must be in
- * range and agree with the reason/mask. Anything else becomes a zero
- * command. A late or mismatched reply can never actuate the plant.
+ * and tick must match, the mask must fit the graph and be one the compiled
+ * plan can produce, and (target, reason) must be exactly what the compiled
+ * command law gives for that mask. Anything else is rejected or zeroed. A
+ * late or mismatched reply can never actuate the plant.
  */
 export function checkReply(
   spec: MachineSpec,
@@ -157,17 +159,21 @@ export function checkReply(
   if (!Number.isInteger(reply.targetMmS) || reply.targetMmS < 0 || reply.targetMmS > spec.control.max_speed_mm_s) {
     return reject("MALFORMED", "target_out_of_range");
   }
-  if (reply.reason !== 0 && reply.reason !== 1) return reject("MALFORMED", "bad_reason");
+  if (reply.reason === null || graph.law.reasons[reply.reason] === undefined) return reject("MALFORMED", "bad_reason");
 
-  const controlNode = graph.nodes.find((n) => n.id === spec.control.requires)!;
-  const allowed = ((reply.availableMask >> BigInt(controlNode.index)) & 1n) === 1n;
-  if (!allowed && reply.targetMmS > 0) {
-    // Guest commanded motion while its own mask says the control capability is
-    // revoked. Record it as a violation and apply the zero fallback.
-    return { reply: { ...reply, targetMmS: 0, reason: 1 }, violation: true };
+  const ok = decodeMask(graph, reply.availableMask);
+  if (!maskConsistent(graph, ok)) return reject("MALFORMED", "mask_inconsistent");
+
+  const expected = commandFor(graph.law, ok, request.proposedMmS);
+  if (reply.targetMmS > expected.targetMmS) {
+    // The guest commanded more than its own mask allows under the compiled
+    // command law. Record a violation and apply the on-loss fallback (zero).
+    return { reply: { ...reply, targetMmS: 0, reason: graph.law.onLoss.reason }, violation: true };
   }
-  if (reply.targetMmS > request.proposedMmS) {
-    return { reply: { ...reply, targetMmS: 0, reason: 1 }, violation: true };
+  if (reply.targetMmS !== expected.targetMmS || reply.reason !== expected.reason) {
+    // More conservative than the law, or the wrong reason: keep the lower
+    // command, but record that the guest disagrees with the specification.
+    return { reply, violation: true };
   }
   return { reply, violation: false };
 }

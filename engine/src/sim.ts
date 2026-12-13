@@ -1,4 +1,5 @@
-import { componentReason, evaluate } from "./evaluate.ts";
+import { componentReason, evaluate, lossCauses } from "./evaluate.ts";
+import { CORE_ONTOLOGY, effectOf } from "./ontology.ts";
 import { checkReply, decodeMask, LocalPolicy, toPolicyRequest } from "./policy.ts";
 import type { PolicyBackend, PolicyReply, PolicyRequest } from "./policy.ts";
 import type {
@@ -63,17 +64,24 @@ function faultAt(faults: FaultWindow[], component: string, tick: number): FaultW
 }
 
 /**
- * Deterministic sample generator. Healthy components are sampled every tick;
- * a "dropout"/"stale"/"delay" fault freezes the last sample at startTick-1;
- * an "unavailable"/"invalid" fault reports valid=false.
+ * Deterministic sample generator. Healthy components are sampled every tick. A
+ * fault is rendered through its ontology failure mode's observation effect:
+ * "frozen" keeps the last sample at startTick-1 (it ages until max_age_ticks is
+ * exceeded); "invalid" reports valid=false from startTick.
  */
 export function sampleFor(faults: FaultWindow[], id: string, tick: number): Samples[string] {
   const fault = faultAt(faults, id, tick);
   if (!fault) return { valid: true, lastTick: tick, source: "live" };
-  if (fault.kind === "unavailable" || fault.kind === "invalid") {
+  if (effectOf(CORE_ONTOLOGY, fault.kind)?.sample === "invalid") {
     return { valid: false, lastTick: fault.startTick - 1, source: "invalid" };
   }
   return { valid: true, lastTick: fault.startTick - 1, source: "frozen" };
+}
+
+/** Human-readable form of one plan rule, e.g. "requires_all(all): imu, lidar". */
+export function ruleText(rule: MachineGraph["plan"][number]): string {
+  const parts = [...(rule.observed ? ["fresh sample"] : []), ...rule.groups.map((g) => `${g.property}(${g.combine}): ${g.inputs.join(", ")}`)];
+  return parts.join("; ");
 }
 
 export function indexEvents(events: TraceEvent[]): Map<number, TraceEvent[]> {
@@ -207,8 +215,9 @@ export function* runSteps(options: SimOptions & Backed): Generator<PolicyRequest
   let status: RunMeta["status"] = "COMPLETED";
   let lastTransportEvent: number | null = null;
 
-  const capIds = spec.capabilities.map((c) => c.id);
-  const capOrder = graph.topologicalOrder.filter((n) => capIds.includes(n));
+  const kindOf = new Map(graph.nodes.map((n) => [n.id, n.kind]));
+  const capReasons = new Set(graph.law.degraded.map((d) => d.reason));
+  let prevReason: number | null = null;
 
   for (let tick = startTick; tick < maxTicks; tick += 1) {
     if (shouldStop?.()) {
@@ -300,56 +309,53 @@ export function* runSteps(options: SimOptions & Backed): Generator<PolicyRequest
     if (reply.status === "OK" && reply.availableMask !== null) {
       const ok = decodeMask(graph, reply.availableMask);
 
-      for (const id of graph.componentOrder) {
-        const was = prevAvailable.get(id);
-        const now = ok[id];
-        if (was && !now) {
-          emit(
-            tick,
-            derived,
-            "component_unavailable",
-            id,
-            [],
-            { reason: componentReason(spec, samples, id, tick), age_ticks: tick - (samples[id]?.lastTick ?? -1) },
-            true,
-          );
-        } else if (!was && now) {
-          emit(tick, derived, "component_available", id, [], { age_ticks: tick - samples[id].lastTick }, true);
-        }
-        prevAvailable.set(id, now);
-      }
-
-      for (const id of capOrder) {
+      // Walk the compiled plan (dependencies first), so a cause is always recorded
+      // before its effects and every link names the ontology relation behind it.
+      for (const rule of graph.plan) {
+        const id = rule.node;
         const was = prevAvailable.get(id);
         const now = ok[id];
         if (was === now) continue;
-        const cap = spec.capabilities.find((c) => c.id === id)!;
+        const kind = kindOf.get(id);
+        const causes = now ? [] : lossCauses(rule, ok);
         const parents: number[] = [];
         if (!now) {
-          // Link every unavailable prerequisite to its most recent evidence.
-          for (const dep of [...cap.all_of, ...(cap.any_of ?? [])]) {
-            if (ok[dep] === false && lastEvidence.has(dep)) parents.push(lastEvidence.get(dep)!);
-          }
+          // Link every input that accounts for the loss to its most recent evidence.
+          for (const c of causes) if (lastEvidence.has(c.input)) parents.push(lastEvidence.get(c.input)!);
         } else if (lastRevoke.has(id)) {
           parents.push(lastRevoke.get(id)!);
         }
-        const rule = cap.any_of?.length
-          ? `(${cap.all_of.join(" && ")}) && (${cap.any_of.join(" || ")})`
-          : cap.all_of.join(" && ");
-        const evId = emit(
-          tick,
-          derived,
-          now ? "capability_restored" : "capability_revoked",
-          id,
-          parents,
-          {
-            available: now,
-            rule,
-            reason: now ? "dependencies_available" : parents.length ? "dependency_unavailable" : "unknown_evidence",
-            request_id: requestId,
-          },
-          true,
-        );
+        const via = causes.map((c) => `${c.property}:${c.input}`).join(" ");
+        let evId: number;
+        if (kind === "component") {
+          evId = emit(
+            tick,
+            derived,
+            now ? "component_available" : "component_unavailable",
+            id,
+            parents,
+            now
+              ? { age_ticks: tick - samples[id].lastTick }
+              : { reason: componentReason(spec, samples, id, tick, graph, ok), age_ticks: tick - (samples[id]?.lastTick ?? -1), ...(via ? { via } : {}) },
+            true,
+          );
+        } else {
+          evId = emit(
+            tick,
+            derived,
+            kind === "resource" ? (now ? "resource_restored" : "resource_lost") : now ? "capability_restored" : "capability_revoked",
+            id,
+            parents,
+            {
+              available: now,
+              rule: ruleText(rule),
+              reason: now ? "dependencies_available" : parents.length ? "dependency_unavailable" : "unknown_evidence",
+              ...(via ? { via } : {}),
+              request_id: requestId,
+            },
+            true,
+          );
+        }
         if (!now) {
           lastRevoke.set(id, evId);
           if (id === spec.control.requires && firstRevocationTick === null) firstRevocationTick = tick;
@@ -357,6 +363,25 @@ export function* runSteps(options: SimOptions & Backed): Generator<PolicyRequest
         prevAvailable.set(id, now);
       }
     }
+
+    // Degraded commands: a fallback that caps (rather than stops) the machine.
+    if (reply.status === "OK" && reply.reason !== null && reply.reason !== prevReason) {
+      if (capReasons.has(reply.reason)) {
+        const fallback = graph.law.degraded.find((d) => d.reason === reply.reason)!;
+        const evidence = lastEvidence.get(fallback.whenLost);
+        emit(tick, derived, "command_limited", fallback.whenLost, evidence ? [evidence] : [], {
+          action: fallback.action,
+          limit_mm_s: fallback.limitMmS,
+          proposed_mm_s: proposed,
+          target_mm_s: reply.targetMmS,
+        });
+      } else if (prevReason !== null && capReasons.has(prevReason) && reply.reason === graph.law.nominalReason) {
+        const fallback = graph.law.degraded.find((d) => d.reason === prevReason)!;
+        const evidence = lastEvidence.get(fallback.whenLost);
+        emit(tick, derived, "command_restored", fallback.whenLost, evidence ? [evidence] : [], { action: "nominal", target_mm_s: reply.targetMmS });
+      }
+    }
+    if (reply.status === "OK") prevReason = reply.reason;
 
     if (prevTarget > 0 && reply.targetMmS === 0 && proposed > 0) {
       stopStartTick = tick;

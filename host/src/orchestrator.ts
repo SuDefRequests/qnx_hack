@@ -4,6 +4,7 @@
  * for the host model ("backend": "simulated", always labelled SIMULATED).
  */
 import {
+  checkFault,
   FAULT_KINDS,
   forkOptions,
   LocalPolicy,
@@ -144,6 +145,9 @@ export class Orchestrator {
       if (typeof kind !== "string" || !(FAULT_KINDS as readonly string[]).includes(kind)) {
         throw new HttpError(422, `faults[${i}].kind must be one of ${FAULT_KINDS.join(", ")}`);
       }
+      // The ontology decides which failure modes a component's class admits.
+      const why = checkFault(this.spec, { node, kind });
+      if (why) throw new HttpError(422, `faults[${i}]: ${why}`);
       if (!Number.isInteger(start) || !Number.isInteger(end) || (start as number) < 1 || (end as number) <= (start as number) || (end as number) > maxTicks) {
         throw new HttpError(422, `faults[${i}] needs integer 1 <= start_tick < end_tick <= ${maxTicks}`);
       }

@@ -47,11 +47,12 @@ function runResult(run: MachineRun): { tone: ChipTone; label: string; icon: Reac
   return { tone: "neutral", label: "Completed", icon: <XCircle size={12} /> };
 }
 
-function revokedSpans(run: MachineRun): { start: number; end: number }[] {
+/** Spans where the compiled law commanded its on-loss action (the control gate was lost). */
+function revokedSpans(run: MachineRun, stopReason: number): { start: number; end: number }[] {
   const spans: { start: number; end: number }[] = [];
   let open: number | null = null;
   for (const o of run.outputs) {
-    const revoked = o.reason === 1;
+    const revoked = o.reason === stopReason;
     if (revoked && open === null) open = o.tick;
     if (!revoked && open !== null) {
       spans.push({ start: open, end: o.tick });
@@ -78,11 +79,12 @@ export function Overview() {
   const statusOf = (nodeId: string): NodeStatus => {
     const node = graph.nodes.find((n) => n.id === nodeId);
     if (!node) return "neutral";
+    const up = nodeAvailable(run, graph, focusTick, nodeId);
     if (node.kind === "component") {
       const h = componentHealth(run, focusTick, nodeId, node.maxAgeTicks ?? 0);
-      return h.available ? "ok" : h.valid ? "warn" : "bad";
+      return up ? "ok" : h.valid ? "warn" : "bad";
     }
-    return nodeAvailable(run, graph, focusTick, nodeId) ? "ok" : "bad";
+    return up ? "ok" : "bad";
   };
 
   const runColumns: Column<MachineRun>[] = [
@@ -243,7 +245,7 @@ export function Overview() {
               xMm={state?.xMm ?? 0}
               goalMm={run.meta.goalMm}
               vMmS={state?.vMmS ?? 0}
-              lidarOk={componentHealth(run, focusTick, "lidar", 5).available}
+              lidarOk={nodeAvailable(run, graph, focusTick, "lidar")}
               compact
             />
             <div className="home-twin-meta">
@@ -275,7 +277,7 @@ export function Overview() {
         >
           <div className="home-stepper">
             {data.runs.map((r, i) => {
-              const spans = revokedSpans(r);
+              const spans = revokedSpans(r, graph.law.onLoss.reason);
               const result = runResult(r);
               return (
                 <div className="home-step" key={r.meta.runId}>

@@ -1,57 +1,131 @@
-export type ComponentKind = "sensor" | "actuator" | "power" | "service";
+/**
+ * Machine model types. A machine specification is a knowledge graph: typed entities
+ * (instances of aion-core ontology classes) plus the relations between them. The
+ * compiled MachineGraph carries the deterministic evaluation plan and command law
+ * that MORPHEUS derives from the ontology's relation and action semantics; the TS
+ * evaluator, the generated C++ and CHRONOS all execute that same plan.
+ */
 
-export interface ComponentDef {
+/** Ontology display category of a component (sensor, actuator, power, service). */
+export type ComponentKind = string;
+
+/** One entity of the knowledge graph. `relations` maps an ontology property to its objects. */
+export interface EntityDef {
   id: string;
+  /** Ontology class (most specific), e.g. "Sensor". */
+  class: string;
+  relations: Record<string, string[]>;
+}
+
+export interface ComponentDef extends EntityDef {
   kind: ComponentKind;
   max_age_ticks: number;
 }
 
-export interface CapabilityDef {
-  id: string;
-  all_of: string[];
-  any_of?: string[];
+export type ResourceDef = EntityDef;
+export type CapabilityDef = EntityDef;
+
+/** A protective fallback: while `when_lost` is unavailable, apply `action`. */
+export interface DegradedRule {
+  when_lost: string;
+  action: string;
+  speed_limit_mm_s: number;
 }
 
 export interface ControlDef {
+  /** Capability that gates motion. */
   requires: string;
+  /** Ontology action applied when `requires` is lost. */
+  on_loss: string;
   max_speed_mm_s: number;
-  fallback: "zero_velocity_target";
   ipc_timeout_ms: number;
+  degraded: DegradedRule[];
 }
 
 export interface MachineSpec {
-  schema_version: 1;
+  schema_version: 2;
+  /** Ontology reference, e.g. "aion-core@1". */
+  ontology: string;
   machine: string;
   step_ms: number;
   components: ComponentDef[];
+  resources: ResourceDef[];
   capabilities: CapabilityDef[];
   control: ControlDef;
 }
 
-export type NodeKind = "component" | "capability";
+export type NodeKind = "component" | "resource" | "capability";
 
 export interface GraphNode {
   id: string;
   label: string;
   kind: NodeKind;
+  /** Bit position in availability masks. */
   index: number;
+  /** Ontology class and all its superclasses, most specific first. */
+  classes: string[];
   componentKind?: ComponentKind;
   maxAgeTicks?: number;
 }
 
+/** Availability flows from `source` (the dependency) to `target` (the dependent). */
 export interface GraphEdge {
   id: string;
   source: string;
   target: string;
-  relation: "all_of" | "any_of";
+  /** Ontology property the edge comes from, e.g. "requires_all", "consumes", "provides". */
+  relation: string;
+  combine: "all" | "any";
+}
+
+/** One group of inputs combined by one ontology relation. */
+export interface RuleGroup {
+  property: string;
+  combine: "all" | "any";
+  inputs: string[];
+}
+
+/**
+ * How one node's availability is computed: an observed component must have a fresh
+ * sample, and every group must hold (all: every input; any: at least one input).
+ */
+export interface EvalRule {
+  node: string;
+  observed: boolean;
+  groups: RuleGroup[];
+}
+
+/** One fallback in the compiled command law, with its ontology reason code. */
+export interface CompiledFallback {
+  whenLost: string;
+  action: string;
+  reason: number;
+  limitMmS: number;
+}
+
+/** The control law MORPHEUS compiles from `control` and the ontology's actions. */
+export interface CommandLaw {
+  gate: string;
+  maxSpeedMmS: number;
+  nominalReason: number;
+  onLoss: { action: string; reason: number };
+  degraded: CompiledFallback[];
+  /** Reason code -> ontology action, for decoding replies. */
+  reasons: Record<number, string>;
 }
 
 export interface MachineGraph {
   nodes: GraphNode[];
   edges: GraphEdge[];
   componentOrder: string[];
+  resourceOrder: string[];
+  capabilityOrder: string[];
+  /** Evaluation order over all nodes (dependencies first). */
   topologicalOrder: string[];
+  plan: EvalRule[];
+  law: CommandLaw;
   specHash: string;
+  ontology: { ref: string; version: string; hash: string };
 }
 
 export interface Diagnostic {
@@ -81,9 +155,13 @@ export type Samples = Record<string, ComponentSample>;
 export interface EvalResult {
   ok: Record<string, boolean>;
   availableMask: bigint;
+  /** The control gate capability (control.requires) is available. */
   navigationAvailable: boolean;
   targetMmS: number;
-  reason: 0 | 1;
+  /** Ontology action reason code: 0 nominal, else the fallback applied. */
+  reason: number;
+  /** Ontology action applied ("nominal", "zero_velocity_target", "speed_limit", ...). */
+  action: string;
 }
 
 export interface MachineRunInputs {
@@ -102,8 +180,8 @@ export interface MachineRunOutputs {
   availableMask: string | null;
   /** Command applied to the plant. Always 0 unless transportStatus is OK. */
   targetMmS: number;
-  /** 0 OK, 1 CAPABILITY_UNAVAILABLE; null when no valid reply arrived. */
-  reason: 0 | 1 | null;
+  /** Ontology action reason code (0 nominal); null when no valid reply arrived. */
+  reason: number | null;
   /** Policy evaluation time measured where the policy ran (guest or host). */
   evalNs: number | null;
   /** Native IPC round trip measured by the guest bridge; null when not measured. */
@@ -139,7 +217,10 @@ export interface TraceEvent {
     | "component_available"
     | "capability_revoked"
     | "capability_restored"
+    | "resource_lost"
+    | "resource_restored"
     | "command_limited"
+    | "command_restored"
     | "controlled_stop"
     | "transport_error"
     | "goal_reached"
@@ -249,28 +330,4 @@ export interface ReplayReport {
   transportErrors?: number;
 }
 
-export const DEFAULT_SPEC_YAML = `schema_version: 1
-machine: warehouse_bot
-step_ms: 20
-
-components:
-  lidar:   {kind: sensor,   max_age_ticks: 5}
-  imu:     {kind: sensor,   max_age_ticks: 3}
-  motor:   {kind: actuator, max_age_ticks: 5}
-  battery: {kind: power,    max_age_ticks: 10}
-  planner: {kind: service,  max_age_ticks: 2}
-
-capabilities:
-  localization:
-    all_of: [lidar, imu]
-  locomotion:
-    all_of: [motor, battery]
-  navigation:
-    all_of: [localization, locomotion, planner]
-
-control:
-  requires: navigation
-  max_speed_mm_s: 800
-  fallback: zero_velocity_target
-  ipc_timeout_ms: 20
-`;
+export { DEFAULT_SPEC_YAML } from "./default-spec.ts";

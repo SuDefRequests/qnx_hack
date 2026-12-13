@@ -179,10 +179,10 @@ public:
             }
             return ERR_IPC_ERROR;
         }
-        // Never forward a reply that does not belong to this request.
-        if (out.request_id != req.request_id || out.tick != req.tick || (out.available_mask >> aion::NNODE) != 0 ||
-            out.target_mm_s < 0 || out.target_mm_s > req.proposed_mm_s || out.reason > 1 ||
-            (out.reason == REASON_CAPABILITY_UNAVAILABLE && out.target_mm_s != 0)) {
+        // Never forward a reply that does not belong to this request, or that is not
+        // exactly what the compiled policy gives for its own mask.
+        if (out.request_id != req.request_id || out.tick != req.tick ||
+            !aion::reply_consistent(out.available_mask, req.proposed_mm_s, out.target_mm_s, out.reason)) {
             return ERR_BAD_SUPERVISOR_REPLY;
         }
         return 0;
@@ -206,7 +206,7 @@ std::string handle_line(char* line, Supervisor& sup, Stats& stats) {
     if (!std::strcmp(tok[0], "HELLO") && n == 1) {
         const int rc = sup.ensure();
         if (rc == ERR_SPEC_MISMATCH) return err_line(0, ERR_SPEC_MISMATCH, 0);
-        return std::string("HELLO 1 ") + aion::SPEC_HASH + " " + AION_BUILD_ID + "\n";
+        return std::string("HELLO ") + std::to_string(aion::VERSION) + " " + aion::SPEC_HASH + " " + AION_BUILD_ID + "\n";
     }
     if (!std::strcmp(tok[0], "QUIT") && n == 1) return std::string();
     if (!std::strcmp(tok[0], "SYS") && n == 1) {

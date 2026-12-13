@@ -6,7 +6,24 @@
 import http from "node:http";
 import { URL } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
-import { compileMachine, SCENARIOS, type MachineGraph, type MachineSpec } from "@aion/engine";
+import {
+  buildTemporalGraph,
+  commandAt,
+  compileMachine,
+  CORE_ONTOLOGY,
+  explainLoss,
+  inferKnowledge,
+  knowledgeToJsonLd,
+  minimalRepairs,
+  ontologyHash,
+  ontologyToJsonLd,
+  rootFaults,
+  SCENARIOS,
+  temporalToJsonLd,
+  type MachineGraph,
+  type MachineRun,
+  type MachineSpec,
+} from "@aion/engine";
 import { HttpError, Orchestrator, type TelemetrySink } from "./orchestrator.ts";
 import { RuntimeLink } from "./runtime.ts";
 import { RUN_ID_RE, RunStore } from "./store.ts";
@@ -150,6 +167,14 @@ export function createServer(options: ServerOptions): AionServer {
       return [200, { spec_hash: graph.specHash, deployed_hash: link.status().spec_hash, graph, spec, spec_yaml: options.specYaml }];
     }
 
+    if (method === "GET" && url.pathname === "/ontology") {
+      return [200, { ref: graph.ontology.ref, version: graph.ontology.version, hash: await ontologyHash(CORE_ONTOLOGY), ontology: CORE_ONTOLOGY, jsonld: ontologyToJsonLd(CORE_ONTOLOGY) }];
+    }
+
+    if (method === "GET" && url.pathname === "/knowledge") {
+      return [200, { spec_hash: graph.specHash, inference: inferKnowledge(spec, graph, CORE_ONTOLOGY), jsonld: knowledgeToJsonLd(spec, CORE_ONTOLOGY, graph.specHash) }];
+    }
+
     if (method === "GET" && url.pathname === "/runtime/status") {
       if (!orchestrator.busy && !link.connected) await link.probe();
       return [200, { ...link.status(), busy: orchestrator.busy, active_run_id: orchestrator.activeRunId }];
@@ -179,6 +204,30 @@ export function createServer(options: ServerOptions): AionServer {
         const from = intParam(url, "from_tick", 0);
         const to = intParam(url, "to_tick", Number.MAX_SAFE_INTEGER);
         return [200, { states: (run.states ?? []).filter((s) => s.tick >= from && s.tick <= to) }];
+      }
+      if (method === "GET" && action === "chronos" && parts.length === 3) {
+        // CHRONOS: temporal knowledge graph of a finished run, optionally explaining one loss.
+        const run = store.load(id) as MachineRun | null;
+        if (!run) throw new HttpError(orchestrator.activeRunId === id ? 409 : 404, orchestrator.activeRunId === id ? "run still active" : `unknown run ${id}`);
+        if (run.meta.specHash !== graph.specHash) throw new HttpError(409, "run was recorded against a different specification");
+        const tkg = buildTemporalGraph(run, graph, CORE_ONTOLOGY);
+        const node = url.searchParams.get("node");
+        const tickRaw = url.searchParams.get("tick");
+        let query: unknown = null;
+        if (node !== null || tickRaw !== null) {
+          if (!node || !graph.nodes.some((n) => n.id === node)) throw new HttpError(422, "node must be a node id");
+          const tick = Number(tickRaw);
+          if (!Number.isInteger(tick) || tick < tkg.firstTick || tick > tkg.lastTick) throw new HttpError(422, `tick must be an integer ${tkg.firstTick}..${tkg.lastTick}`);
+          query = {
+            node,
+            tick,
+            explanation: explainLoss(tkg, node, tick),
+            root_faults: rootFaults(tkg, node, tick),
+            minimal_repairs: minimalRepairs(run, spec, graph, node, tick),
+            command: commandAt(run, graph, tick),
+          };
+        }
+        return [200, { temporal_graph: tkg, query, jsonld: url.searchParams.get("format") === "jsonld" ? temporalToJsonLd(tkg, spec.machine, CORE_ONTOLOGY) : undefined }];
       }
       if (method === "POST" && action === "stop" && parts.length === 3) return [202, orchestrator.stop(id)];
       if (method === "POST" && action === "faults" && parts.length === 3) {

@@ -12,6 +12,7 @@ import {
 import { FlaskConical, GitFork, Play } from "lucide-react";
 import { useWorkspace } from "../app/WorkspaceProvider";
 import { Badge, Chip, KeyValue, Metric, PageHeader, Panel, StatusDot } from "../components/ui";
+import { CORE_ONTOLOGY, effectOf, failureModesFor } from "@aion/engine";
 import type { MachineRun } from "@aion/engine";
 import { readThemeTokens } from "../lib/theme";
 import { formatMm, runStartTick, shortHash, stateAt, runRef } from "../lib/run";
@@ -29,6 +30,8 @@ const SERIES = [
 export function ExperimentLab() {
   const { data, compile, client, runtime, telemetryOpen, runToCompletion } = useWorkspace();
   const graph = compile.graph ?? data.compile.graph!;
+  // Failure modes a component admits come from its ontology class (delay only for services, ...).
+  const modesFor = (node: string) => failureModesFor(CORE_ONTOLOGY, graph.nodes.find((n) => n.id === node)?.classes[0] ?? "Component");
   const spec = compile.spec ?? data.compile.spec!;
 
   const runs = data.runs;
@@ -121,7 +124,7 @@ export function ExperimentLab() {
       setRunning(`Running the fault on ${backend ? "the host model" : client.mode === "live" ? "the QNX guest" : "the local engine"}…`);
       const faultRun = await runToCompletion(() =>
         client.startRun({
-          label: `${form.node} ${form.kind === "unavailable" ? "unavailable" : "frozen"} ${start}–${end}`,
+          label: `${form.node} ${form.kind} ${start}–${end}`,
           faults: [{ node: form.node, kind: form.kind, startTick: start, endTick: end }],
           pace: "fast",
           backend,
@@ -182,7 +185,10 @@ export function ExperimentLab() {
                   id="exp-node"
                   className="select"
                   value={form.node}
-                  onChange={(e) => setForm((f) => ({ ...f, node: e.target.value }))}
+                  onChange={(e) => {
+                    const node = e.target.value;
+                    setForm((f) => ({ ...f, node, kind: modesFor(node).includes(f.kind) ? f.kind : modesFor(node)[0] ?? "dropout" }));
+                  }}
                 >
                   {graph.componentOrder.map((id) => (
                     <option key={id} value={id}>
@@ -192,15 +198,21 @@ export function ExperimentLab() {
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="exp-kind">Injection</label>
+                <label htmlFor="exp-kind">Failure mode</label>
                 <select
                   id="exp-kind"
                   className="select"
                   value={form.kind}
                   onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))}
                 >
-                  <option value="dropout">Freeze sample (stale age)</option>
-                  <option value="unavailable">Invalid sample (unavailable now)</option>
+                  {modesFor(form.node).map((m) => {
+                    const effect = effectOf(CORE_ONTOLOGY, m);
+                    return (
+                      <option key={m} value={m}>
+                        {m} · {effect?.sample === "invalid" ? "invalid sample (detected now)" : "frozen sample (detected after max age)"}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <div className="field-row">

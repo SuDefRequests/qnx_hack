@@ -166,11 +166,12 @@ Branch `feat/studio-dev`. Updated 2026-12-14, 00:40 IST.
 - LICENSE: Apache-2.0, approved by the team on 2026-12-14. Added the canonical text from apache.org, plus a `NOTICE` stating that no QNX software is included. `"license": "Apache-2.0"` is set in every package.
 - README rewritten for the integrated system: what works (with evidence links), how it works, local and live quick starts, experiments, limits, layout.
 - `PRODUCT.md`'s FastAPI note is corrected (the route set is implemented in Node). `handover.md` is marked historical.
-- Branch `feat/studio-dev` pushed to `origin`.
+- **Blocked: push.** `git push -u origin feat/studio-dev` was refused (HTTP 403): the GitHub account `knightspan` has no write access to `SuDefRequests/qnx_hack`. The repo owner must grant access. The branch exists only on the dev laptop.
 - The live browser checks in Step 4 used a throwaway script that is not in the repo. The Studio unit tests cover the client and loader, but not the views.
 
 ## Blockers
 
+- Push to `origin` refused (403) for account `knightspan`; needs write access from the repo owner.
 - None for QNX. Note: C: has only about 3.5 GB free.
 
 ## Target notes

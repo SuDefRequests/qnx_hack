@@ -45,7 +45,7 @@ export function fakeBridge(spec: MachineSpec, graph: MachineGraph, opts: FakeBri
         const line = buf.slice(0, k);
         buf = buf.slice(k + 1);
         if (line === "HELLO") {
-          sock.write(`HELLO 1 ${opts.hash ?? graph.specHash} test-bridge\n`);
+          sock.write(`HELLO 2 ${opts.hash ?? graph.specHash} test-bridge\n`);
         } else if (line === "SYS") {
           sock.write(opts.noSys ? "ERR 0 6 0\n" : "SYS FakeOS 0.0 x86_64 fake-node\n");
         } else if (line === "QUIT") {

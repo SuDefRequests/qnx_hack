@@ -1,7 +1,7 @@
 import type { MachineGraph } from "@aion/engine";
 import type { NodeStatus } from "./CapabilityGraph";
 
-const W = 330;
+const MIN_W = 330;
 const NODE_W = 138;
 const NODE_H = 46;
 const ROW_GAP = 64;
@@ -34,6 +34,8 @@ export function CapabilityPreview({
   const levels = new Map<number, string[]>();
   for (const id of capIds) levels.set(depth.get(id) ?? 0, [...(levels.get(depth.get(id) ?? 0) ?? []), id]);
 
+  const widest = Math.max(...[...levels.values()].map((ids) => ids.length), 1);
+  const W = Math.max(MIN_W, widest * NODE_W + (widest - 1) * 24 + 24);
   const positions = new Map<string, { x: number; y: number }>();
   for (const [level, ids] of levels) {
     const total = ids.length * NODE_W + (ids.length - 1) * 24;

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { CORE_ONTOLOGY, inferKnowledge } from "@aion/engine";
 import {
   Activity,
   AlertTriangle,
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   RotateCcw,
   TriangleAlert,
+  Zap,
 } from "lucide-react";
 import { useWorkspace } from "../app/WorkspaceProvider";
 import { CapabilityGraph } from "../components/CapabilityGraph";
@@ -35,7 +37,7 @@ import {
 } from "../lib/run";
 
 type TabId = "graph" | "definition";
-type PropTab = "properties" | "interfaces" | "runtime";
+type PropTab = "properties" | "interfaces" | "ontology" | "runtime";
 
 export function MachineBuilder() {
   const { data, yaml, setYaml, compile, compiling, compileMs, validate, resetYaml } = useWorkspace();
@@ -52,39 +54,43 @@ export function MachineBuilder() {
   const errors = compile.diagnostics.filter((d) => d.severity === "error");
   const isStale = !!compile.specHash && compile.specHash !== data.compile.specHash;
 
+  // Deterministic ontology inference over the compiled knowledge graph (same code the compiler uses).
+  const inference = useMemo(() => (graph && spec ? inferKnowledge(spec, graph, CORE_ONTOLOGY) : null), [graph, spec]);
+
   const statusOf = (nodeId: string): NodeStatus => {
     const node = graph?.nodes.find((n) => n.id === nodeId);
     if (!node) return "neutral";
+    const up = nodeAvailable(data.faulty, graph!, focusTick, nodeId);
     if (node.kind === "component") {
+      // A fresh sample can still be unavailable through a relation (motor consumes drive_power).
       const h = componentHealth(data.faulty, focusTick, nodeId, node.maxAgeTicks ?? 0);
-      return h.available ? "ok" : h.valid ? "warn" : "bad";
+      return up ? "ok" : h.valid ? "warn" : "bad";
     }
-    return nodeAvailable(data.faulty, graph!, focusTick, nodeId) ? "ok" : "bad";
+    return up ? "ok" : "bad";
   };
 
   const dependents = (id: string) =>
     graph?.edges.filter((e) => e.source === id).map((e) => e.target) ?? [];
+  const dependentEdges = (id: string) =>
+    graph?.edges.filter((e) => e.source === id).map((e) => ({ id: e.target, relation: e.relation })) ?? [];
+  const ruleOf = (id: string) => graph?.plan.find((r) => r.node === id);
   const prerequisites = (id: string) =>
     graph?.edges.filter((e) => e.target === id).map((e) => ({ id: e.source, relation: e.relation })) ?? [];
 
-  const availabilityOf = (id: string): boolean => {
-    const node = graph?.nodes.find((n) => n.id === id);
-    if (!node) return false;
-    if (node.kind === "capability") return nodeAvailable(data.faulty, graph!, focusTick, id);
-    return componentHealth(data.faulty, focusTick, id, node.maxAgeTicks ?? 0).available;
-  };
+  const availabilityOf = (id: string): boolean => (graph ? nodeAvailable(data.faulty, graph, focusTick, id) : false);
 
   const generatedLine =
-    selectedNode?.kind === "capability" && compile.artifacts["capabilities.hpp"]
+    selectedNode && compile.artifacts["capabilities.hpp"]
       ? compile.artifacts["capabilities.hpp"]
           .split("\n")
-          .find((line) => line.includes(`ok[${selectedNode.id.toUpperCase()}] =`))
+          .find((line) => new RegExp(`^\\s*ok\\[${selectedNode.id.toUpperCase()}\\]\\s+=\\s`).test(line))
       : null;
 
   const propTabs = selectedNode
     ? [
         { id: "properties" as const, label: "Properties" },
         { id: "interfaces" as const, label: "Interfaces" },
+        { id: "ontology" as const, label: "Ontology" },
         { id: "runtime" as const, label: "Runtime" },
       ]
     : [];
@@ -93,7 +99,7 @@ export function MachineBuilder() {
     <>
       <PageHeader
         title="Machine Builder"
-        description="Model the robot by composing hardware components and software capabilities, then let the compiler turn the dependency graph into an executable policy."
+        description="Model the robot as a knowledge graph of typed components, resources and capabilities in the aion-core ontology, then let the MORPHEUS compiler turn it into an executable policy."
       />
 
       <section className="mb-hero" aria-label="Machine model summary">
@@ -105,7 +111,7 @@ export function MachineBuilder() {
             <div>
               <h2 className="mb-hero-name">{spec?.machine ?? "warehouse_bot"}</h2>
               <p className="mb-hero-desc">
-                Warehouse robot dependency model · compiled into a native capability policy.
+                Warehouse robot knowledge graph · aion-core ontology · compiled into a native capability policy.
               </p>
             </div>
           </div>
@@ -119,6 +125,11 @@ export function MachineBuilder() {
             >
               {compile.ok ? "Validated" : `${errors.length} error${errors.length === 1 ? "" : "s"}`}
             </Chip>
+            {graph && (
+              <Chip tone="neutral" icon={<Network size={12} />} title={`ontology ${graph.ontology.ref} version ${graph.ontology.version}`}>
+                {graph.ontology.ref}
+              </Chip>
+            )}
             <Chip tone="accent" icon={<Cpu size={12} />} title={compile.specHash ?? "unresolved"}>
               spec {shortHash(compile.specHash)}
             </Chip>
@@ -158,7 +169,7 @@ export function MachineBuilder() {
                   <div className="mb-list-label">Components <span className="tnum">{spec.components.length}</span></div>
                   {graph.componentOrder.map((id) => {
                     const node = graph.nodes.find((n) => n.id === id)!;
-                    const h = componentHealth(data.faulty, focusTick, id, node.maxAgeTicks ?? 0);
+                    const up = nodeAvailable(data.faulty, graph, focusTick, id);
                     return (
                       <button
                         key={id}
@@ -166,13 +177,34 @@ export function MachineBuilder() {
                         className={`mb-list-item ${selected === id ? "is-selected" : ""}`}
                         onClick={() => setSelectedId(id)}
                       >
-                        <span className={`mb-kind-dot ${h.available ? "is-ok" : "is-bad"}`} aria-hidden="true" />
+                        <span className={`mb-kind-dot ${up ? "is-ok" : "is-bad"}`} aria-hidden="true" />
                         <span className="mb-list-name">{id}</span>
-                        <span className="mb-list-meta">{node.componentKind}</span>
+                        <span className="mb-list-meta">{node.classes[0]}</span>
                       </button>
                     );
                   })}
                 </div>
+                {graph.resourceOrder.length > 0 && (
+                  <div className="mb-list-group">
+                    <div className="mb-list-label">Resources <span className="tnum">{graph.resourceOrder.length}</span></div>
+                    {graph.resourceOrder.map((id) => {
+                      const node = graph.nodes.find((n) => n.id === id)!;
+                      const up = nodeAvailable(data.faulty, graph, focusTick, id);
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          className={`mb-list-item ${selected === id ? "is-selected" : ""}`}
+                          onClick={() => setSelectedId(id)}
+                        >
+                          <span className={`mb-kind-dot ${up ? "is-ok" : "is-bad"}`} aria-hidden="true" />
+                          <span className="mb-list-name">{id}</span>
+                          <span className="mb-list-meta">{node.classes[0]}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="mb-list-group">
                   <div className="mb-list-label">Capabilities <span className="tnum">{spec.capabilities.length}</span></div>
                   {graph.topologicalOrder
@@ -203,7 +235,7 @@ export function MachineBuilder() {
                 <Panel
                   className="mb-canvas"
                   title="Dependency graph"
-                  subtitle="Arrows point prerequisite → dependent. The composite capability sits on top."
+                  subtitle="Arrows point prerequisite → dependent; non-default ontology relations are labelled. The control gate sits on top."
                   flush
                 >
                   <CapabilityGraph
@@ -218,8 +250,9 @@ export function MachineBuilder() {
                 </Panel>
                 <div className="mb-summary">
                   <span><b className="tnum">{spec.components.length}</b> components</span>
+                  <span><b className="tnum">{graph.resourceOrder.length}</b> resources</span>
                   <span><b className="tnum">{spec.capabilities.length}</b> capabilities</span>
-                  <span><b className="tnum">{graph.edges.length}</b> dependencies</span>
+                  <span><b className="tnum">{graph.edges.length}</b> relations</span>
                   <span><b className="tnum">{graph.nodes.length}</b> nodes</span>
                 </div>
               </div>
@@ -233,20 +266,22 @@ export function MachineBuilder() {
                   <EmptyState
                     icon={<Network size={15} />}
                     title="Select a node"
-                    body="Pick a component or capability in the graph to inspect its contract, dependencies and runtime evidence."
+                    body="Pick a component, resource or capability in the graph to inspect its class, relations, inferred impact and runtime evidence."
                   />
                 ) : (
                   <div className="mb-props-body">
                     <div className="mb-prop-head">
                       <span className={`mb-prop-icon ${selectedNode.kind}`}>
-                        {selectedNode.kind === "component" ? <Network size={14} /> : <FileCode2 size={14} />}
+                        {selectedNode.kind === "component" ? <Network size={14} /> : selectedNode.kind === "resource" ? <Zap size={14} /> : <FileCode2 size={14} />}
                       </span>
                       <div>
                         <div className="mb-prop-title">{selectedNode.id}</div>
                         <div className="mb-prop-sub">
                           {selectedNode.kind === "component"
-                            ? `${selectedNode.componentKind} component`
-                            : "composite capability"}
+                            ? `${selectedNode.classes[0]} · ${selectedNode.componentKind} component`
+                            : selectedNode.kind === "resource"
+                              ? `${selectedNode.classes[0]} · shared resource`
+                              : "composite capability"}
                         </div>
                       </div>
                     </div>
@@ -259,17 +294,22 @@ export function MachineBuilder() {
                       <dl className="mb-prop-list">
                         <div className="kv"><dt>Node index</dt><dd>{selectedNode.index}</dd></div>
                         <div className="kv"><dt>Kind</dt><dd>{selectedNode.kind}</dd></div>
-                        {selectedNode.kind === "component" ? (
-                          <>
-                            <div className="kv"><dt>Max age</dt><dd>{selectedNode.maxAgeTicks} ticks</dd></div>
-                            <div className="kv"><dt>Feeds</dt><dd>{dependents(selectedNode.id).join(", ") || "nothing"}</dd></div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="kv"><dt>Rule</dt><dd>{spec.capabilities.find((c) => c.id === selectedNode.id)?.all_of.join(" && ")}</dd></div>
-                            <div className="kv"><dt>Dependents</dt><dd>{dependents(selectedNode.id).length}</dd></div>
-                          </>
+                        <div className="kv"><dt>Class</dt><dd className="mono">{selectedNode.classes.join(" ⊂ ")}</dd></div>
+                        {selectedNode.kind === "component" && (
+                          <div className="kv"><dt>Max age</dt><dd>{selectedNode.maxAgeTicks} ticks</dd></div>
                         )}
+                        <div className="kv">
+                          <dt>Rule</dt>
+                          <dd className="mono">
+                            {[
+                              ...(ruleOf(selectedNode.id)?.observed ? ["fresh sample"] : []),
+                              ...(ruleOf(selectedNode.id)?.groups ?? []).map(
+                                (g) => `${g.property}: ${g.inputs.join(g.combine === "all" ? " && " : " || ")}`,
+                              ),
+                            ].join(" ; ") || "always available"}
+                          </dd>
+                        </div>
+                        <div className="kv"><dt>Feeds</dt><dd>{dependents(selectedNode.id).join(", ") || "nothing"}</dd></div>
                       </dl>
                     )}
 
@@ -291,14 +331,83 @@ export function MachineBuilder() {
                         {dependents(selectedNode.id).length === 0 ? (
                           <span className="hint">None</span>
                         ) : (
-                          dependents(selectedNode.id).map((d) => (
-                            <div className="mb-dep" key={d}>
-                              <span className="mono">{d}</span>
-                              <span className="mb-rel">depends</span>
-                              <StatusDot tone={availabilityOf(d) ? "ok" : "bad"} label={availabilityOf(d) ? "ok" : "down"} />
+                          dependentEdges(selectedNode.id).map((d) => (
+                            <div className="mb-dep" key={`${d.id}-${d.relation}`}>
+                              <span className="mono">{d.id}</span>
+                              <span className="mb-rel">{d.relation}</span>
+                              <StatusDot tone={availabilityOf(d.id) ? "ok" : "bad"} label={availabilityOf(d.id) ? "ok" : "down"} />
                             </div>
                           ))
                         )}
+                      </div>
+                    )}
+
+                    {propTab === "ontology" && inference && (
+                      <div className="mb-prop-section">
+                        <div className="mb-prop-label">Asserted relations</div>
+                        {inference.triples.filter((t) => !t.inferred && (t.s === selectedNode.id || t.o === selectedNode.id)).length === 0 ? (
+                          <span className="hint">None</span>
+                        ) : (
+                          inference.triples
+                            .filter((t) => !t.inferred && (t.s === selectedNode.id || t.o === selectedNode.id))
+                            .map((t) => (
+                              <div className="mb-dep" key={`a-${t.s}-${t.p}-${t.o}`}>
+                                <span className="mono">{t.s}</span>
+                                <span className="mb-rel">{t.p}</span>
+                                <span className="mono">{t.o}</span>
+                              </div>
+                            ))
+                        )}
+                        {inference.triples.some((t) => t.inferred && t.s === selectedNode.id) && (
+                          <>
+                            <div className="mb-prop-label mb-prop-label-gap">Inferred (inverse properties)</div>
+                            {inference.triples
+                              .filter((t) => t.inferred && t.s === selectedNode.id)
+                              .map((t) => (
+                                <div className="mb-dep" key={`i-${t.s}-${t.p}-${t.o}`}>
+                                  <span className="mono">{t.s}</span>
+                                  <span className="mb-rel">{t.p}</span>
+                                  <span className="mono">{t.o}</span>
+                                </div>
+                              ))}
+                          </>
+                        )}
+                        <dl className="mb-prop-list mb-prop-label-gap">
+                          <div className="kv"><dt>Depends on</dt><dd>{(inference.upstream[selectedNode.id] ?? []).join(", ") || "nothing"}</dd></div>
+                          <div className="kv"><dt>Loss can affect</dt><dd>{(inference.downstream[selectedNode.id] ?? []).join(", ") || "nothing"}</dd></div>
+                        </dl>
+                        {selectedNode.kind === "component" && (() => {
+                          const impact = inference.singleFailures.find((f) => f.component === selectedNode.id);
+                          const modes = inference.detection.filter((d) => d.component === selectedNode.id);
+                          return (
+                            <>
+                              {impact && (
+                                <>
+                                  <div className="mb-prop-label mb-prop-label-gap">If {selectedNode.id} alone fails</div>
+                                  <dl className="mb-prop-list">
+                                    <div className="kv"><dt>Lost</dt><dd>{impact.lost.join(", ")}</dd></div>
+                                    <div className="kv">
+                                      <dt>Command</dt>
+                                      <dd>
+                                        <Chip tone={impact.action === "nominal" ? "success" : impact.targetMmS === 0 ? "danger" : "warning"}>
+                                          {impact.action} · {impact.targetMmS} mm/s
+                                        </Chip>
+                                      </dd>
+                                    </div>
+                                  </dl>
+                                </>
+                              )}
+                              <div className="mb-prop-label mb-prop-label-gap">Failure modes (from class {selectedNode.classes[0]})</div>
+                              {modes.map((d) => (
+                                <div className="mb-dep" key={d.failureMode}>
+                                  <span className="mono">{d.failureMode}</span>
+                                  <span className="mb-rel">{d.effect}</span>
+                                  <span className="mono-sm">detected after {d.detectionTicks} tick{d.detectionTicks === 1 ? "" : "s"}</span>
+                                </div>
+                              ))}
+                            </>
+                          );
+                        })()}
                       </div>
                     )}
 
@@ -328,7 +437,7 @@ export function MachineBuilder() {
                           </>
                         ) : (
                           <p className="mb-note">
-                            Components have no generated rule; their freshness check is emitted once in the evaluator loop.
+                            No generated rule found for this node in capabilities.hpp; validate the graph to regenerate it.
                           </p>
                         )}
                       </div>
@@ -377,7 +486,7 @@ export function MachineBuilder() {
                   <CheckCircle2 size={13} aria-hidden="true" />
                   <div>
                     <div className="mb-diag-msg">No diagnostics</div>
-                    <div className="mb-diag-path">schema, references and cycles all pass</div>
+                    <div className="mb-diag-path">ontology classes, relation domains, shapes and cycles all pass</div>
                   </div>
                 </div>
               ) : (

@@ -13,8 +13,8 @@ describe("machine compiler", () => {
     const b = await compileMachine(DEFAULT_SPEC_YAML);
     expect(a.ok).toBe(true);
     expect(a.specHash).toBe(b.specHash);
-    expect(a.graph?.edges).toHaveLength(7);
-    expect(a.graph?.nodes).toHaveLength(8);
+    expect(a.graph?.edges).toHaveLength(9);
+    expect(a.graph?.nodes).toHaveLength(11);
     expect(canonicalJson({ b: 1, a: [2, { d: 3, c: 4 }] })).toBe('{"a":[2,{"c":4,"d":3}],"b":1}');
   });
 
@@ -26,17 +26,17 @@ describe("machine compiler", () => {
   });
 
   it("rejects unknown dependencies and cycles", async () => {
-    const unknown = DEFAULT_SPEC_YAML.replace("all_of: [lidar, imu]", "all_of: [lidar, ghost_sensor]");
+    const unknown = DEFAULT_SPEC_YAML.replace("requires_all: [lidar, imu]", "requires_all: [lidar, ghost_sensor]");
     expect((await compileMachine(unknown)).ok).toBe(false);
 
-    const cyclic = DEFAULT_SPEC_YAML.replace("all_of: [lidar, imu]", "all_of: [navigation]");
+    const cyclic = DEFAULT_SPEC_YAML.replace("requires_all: [lidar, imu]", "requires_all: [navigation]");
     const result = await compileMachine(cyclic);
     expect(result.ok).toBe(false);
     expect(result.diagnostics.some((d) => d.message.includes("cycle"))).toBe(true);
   });
 
   it("rejects an empty dependency list and an unknown field", async () => {
-    expect((await compileMachine(DEFAULT_SPEC_YAML.replace("all_of: [motor, battery]", "all_of: []"))).ok).toBe(false);
+    expect((await compileMachine(DEFAULT_SPEC_YAML.replace("requires_all: [motor]", "requires_all: []"))).ok).toBe(false);
     expect((await compileMachine(DEFAULT_SPEC_YAML.replace("step_ms: 20", "step_ms: 20\nsurprise: true"))).ok).toBe(false);
   });
 });

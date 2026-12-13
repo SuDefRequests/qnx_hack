@@ -1,11 +1,18 @@
 {
-  "schema_version": 1,
-  "compiler": "aion-compiler 0.2.0",
-  "spec_hash": "62c9be7f2f51f12f4c3e22790d85c17a14a43dfa2d9ce8ff28c270e1352fce6a",
+  "schema_version": 2,
+  "compiler": "MORPHEUS aion-compiler 0.3.0",
+  "spec_hash": "9c466d44b5ecc4d86b6d6e6b78c062d9d5c521d734e1ca1d7567ba908a02b3b9",
   "machine": "warehouse_bot",
+  "ontology": {
+    "ref": "aion-core@1",
+    "version": "1.0.0",
+    "hash": "3c86ebc9e1a897c70fd70d91d2b8c304f62f2afdd0dd706189e7e4a8f9d51e40"
+  },
   "artifacts": {
-    "capabilities.hpp": "bd389767ba49bef08d40541bbbe143595b3d93bacfa5380efc8a64165089b832",
-    "graph.json": "0bf808981397a03d117eecb43f13d49066416ee7109fc99f35806b17f725493b",
-    "generated_tests.cpp": "aca5dbef81ad0cfcca78376d7956f4fade5a6417de2597a0470e9bd8c4be1a91"
+    "capabilities.hpp": "7898adf3aaecfd00d992c68c0d79dba607a3f031038edc1f1cd9c88f76884486",
+    "generated_tests.cpp": "2cf16902194bf006fbc7b100775a7b23ee44b380c419a04a88bd81e527050d20",
+    "graph.json": "f90a940bc80c71b156297142fc859a5bcf67d76be29ed56f8ae9cbd8c925bd53",
+    "inference.json": "cdbb4d8d1fa71e9a8751ea61be88e8e7c73843e38f0db01f124d457bbfe086c4",
+    "knowledge_graph.jsonld": "eae714c293583a6a6ef51d3add78e3cf82cf3520c1427f4c94882708e70e8569"
   }
 }

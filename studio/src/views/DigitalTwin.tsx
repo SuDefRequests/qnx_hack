@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Crosshair, Pause, Play, Radio, RotateCcw, Square, Zap } from "lucide-react";
-import { SCENARIOS } from "@aion/engine";
+import { CORE_ONTOLOGY, failureModesFor, SCENARIOS } from "@aion/engine";
 import { useWorkspace } from "../app/WorkspaceProvider";
 import type { LiveRun } from "../app/WorkspaceProvider";
 import { AisleView } from "../components/AisleView";
@@ -28,6 +28,10 @@ const EVENT_LABEL: Record<string, string> = {
   component_available: "Component available",
   capability_revoked: "Capability revoked",
   capability_restored: "Capability restored",
+  resource_lost: "Resource lost",
+  resource_restored: "Resource restored",
+  command_limited: "Speed limited",
+  command_restored: "Nominal command",
   controlled_stop: "Controlled stop",
   goal_reached: "Goal reached",
   run_ended: "Run ended",
@@ -61,6 +65,7 @@ export function DigitalTwin() {
   const [follow, setFollow] = useState(true);
   const [scenario, setScenario] = useState("lidar_dropout");
   const [faultNode, setFaultNode] = useState("lidar");
+  const [faultKind, setFaultKind] = useState("dropout");
   const [action, setAction] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const qnxUsable = client.mode === "live" && telemetryOpen && runtime.connected && runtime.specMatch !== false;
 
@@ -99,7 +104,7 @@ export function DigitalTwin() {
   const inject = () => {
     if (!live) return;
     const now = lastTick(live);
-    return act(() => injectFault(live.meta.runId, { node: faultNode, kind: "dropout", startTick: now + 10, endTick: now + 60 }));
+    return act(() => injectFault(live.meta.runId, { node: faultNode, kind: faultKind, startTick: now + 10, endTick: now + 60 }));
   };
 
   useEffect(() => {
@@ -133,8 +138,17 @@ export function DigitalTwin() {
   const components = graph.componentOrder.map((id) => {
     const node = graph.nodes.find((n) => n.id === id)!;
     const h = componentHealth(run, tick, id, node.maxAgeTicks ?? 0);
-    return { id, maxAge: node.maxAgeTicks ?? 0, kind: node.componentKind, ...h };
+    // Health bar: sample freshness. Dot: the node's bit in the policy mask (a fresh motor is
+    // still unavailable when drive_power is lost).
+    return { id, maxAge: node.maxAgeTicks ?? 0, kind: node.classes[0], ...h, inMask: nodeAvailable(run, graph, tick, id) };
   });
+  const resources = graph.nodes.filter((n) => n.kind === "resource");
+  // Faults offered for the selected component come from its ontology class.
+  const faultClass = graph.nodes.find((n) => n.id === faultNode)?.classes[0] ?? "Component";
+  const faultModes = failureModesFor(CORE_ONTOLOGY, faultClass);
+  const commandAction = output?.reason === null || output?.reason === undefined ? null : graph.law.reasons[output.reason] ?? null;
+  const gateLost = commandAction === graph.law.onLoss.action;
+  const limited = commandAction !== null && graph.law.degraded.some((d) => d.action === commandAction);
   const capabilities = graph.nodes.filter((n) => n.kind === "capability");
   const lidar = components.find((c) => c.id === "lidar");
   const recentEvents = eventsUpTo(run, tick).slice(-9).reverse();
@@ -169,13 +183,27 @@ export function DigitalTwin() {
                   <Crosshair size={12} aria-hidden="true" /> Follow live
                 </button>
               )}
-              <select className="select twin-live-select" value={faultNode} onChange={(e) => setFaultNode(e.target.value)} aria-label="Component to fault">
+              <select
+                className="select twin-live-select"
+                value={faultNode}
+                onChange={(e) => {
+                  setFaultNode(e.target.value);
+                  const cls = graph.nodes.find((n) => n.id === e.target.value)?.classes[0] ?? "Component";
+                  if (!failureModesFor(CORE_ONTOLOGY, cls).includes(faultKind)) setFaultKind("dropout");
+                }}
+                aria-label="Component to fault"
+              >
                 {graph.componentOrder.map((id) => (
                   <option key={id} value={id}>{id}</option>
                 ))}
               </select>
-              <button className="btn btn-sm" type="button" onClick={inject} disabled={action.busy} title="Freeze this component's samples from 10 ticks from now for 50 ticks">
-                <Zap size={12} aria-hidden="true" /> Inject dropout
+              <select className="select twin-live-select" value={faultKind} onChange={(e) => setFaultKind(e.target.value)} aria-label="Failure mode (from the component's ontology class)">
+                {faultModes.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+              <button className="btn btn-sm" type="button" onClick={inject} disabled={action.busy} title={`Inject ${faultKind} into ${faultNode} from 10 ticks from now for 50 ticks (failure modes allowed by class ${faultClass})`}>
+                <Zap size={12} aria-hidden="true" /> Inject {faultKind}
               </button>
               <button className="btn btn-sm" type="button" onClick={() => act(() => stopRun(live.meta.runId))} disabled={action.busy}>
                 <Square size={12} aria-hidden="true" /> Stop
@@ -262,8 +290,16 @@ export function DigitalTwin() {
           meta={`run #${runRef(run.meta.runId)} · ${run.meta.label} · 20 ms logical steps`}
           actions={
             <StatusDot
-              tone={!linkOk || output?.reason === 1 ? "bad" : "ok"}
-              label={!linkOk ? `Link ${output?.transportStatus.toLowerCase()}` : output?.reason === 1 ? "Navigation revoked" : "Navigating"}
+              tone={!linkOk || gateLost ? "bad" : limited ? "warn" : "ok"}
+              label={
+                !linkOk
+                  ? `Link ${output?.transportStatus.toLowerCase()}`
+                  : gateLost
+                    ? `${graph.law.gate} revoked`
+                    : limited
+                      ? `Speed limited · ${commandAction}`
+                      : "Navigating"
+              }
             />
           }
           flush
@@ -304,6 +340,12 @@ export function DigitalTwin() {
                 </span>
               </div>
               <div className="twin-state-row">
+                <span className="ro-label">Command law</span>
+                <span className="twin-mission mono">
+                  {commandAction === null ? "no reply" : `${commandAction} (reason ${output?.reason})`}
+                </span>
+              </div>
+              <div className="twin-state-row">
                 <span className="ro-label">Navigation</span>
                 <StatusDot tone={nodeAvailable(run, graph, tick, "navigation") ? "ok" : "bad"} label={nodeAvailable(run, graph, tick, "navigation") ? "Available" : "Revoked"} />
               </div>
@@ -337,11 +379,19 @@ export function DigitalTwin() {
                   <span className="health-age mono">
                     {c.age === null ? "unknown" : `${c.age}/${c.maxAge}t`}
                   </span>
-                  <StatusDot tone={c.available ? "ok" : "bad"} label="" />
+                  <StatusDot tone={c.inMask ? "ok" : c.available ? "warn" : "bad"} label="" />
                 </div>
               ))}
             </div>
-            <p className="hint health-foot">Age is measured in logical ticks; a sample older than its maximum is unavailable.</p>
+            {resources.map((r) => (
+              <div className="health-row" key={r.id}>
+                <span className="health-name">{r.id}</span>
+                <span className="health-kind">{r.classes[0]}</span>
+                <span className="health-note mono">provided by {graph.edges.filter((e) => e.target === r.id).map((e) => e.source).join(", ")}</span>
+                <StatusDot tone={nodeAvailable(run, graph, tick, r.id) ? "ok" : "bad"} label="" />
+              </div>
+            ))}
+            <p className="hint health-foot">Age is measured in logical ticks; a sample older than its maximum is unavailable. A fresh component is still unavailable when a resource it consumes is lost.</p>
           </Panel>
 
           <Panel title="Active capabilities" meta="evaluated at this tick">
@@ -365,7 +415,7 @@ export function DigitalTwin() {
               <li className="event-empty hint">No events yet.</li>
             ) : (
               recentEvents.map((e) => (
-                <li key={e.eventId} className={`event-item ev-${e.type.includes("revoked") || e.type.includes("unavailable") || e.type === "controlled_stop" ? "bad" : e.type.includes("restored") || e.type.includes("available") || e.type === "goal_reached" ? "ok" : "neutral"}`}>
+                <li key={e.eventId} className={`event-item ev-${e.type.includes("revoked") || e.type.includes("unavailable") || e.type.includes("lost") || e.type === "controlled_stop" ? "bad" : e.type.includes("restored") || e.type.includes("available") || e.type === "goal_reached" ? "ok" : "neutral"}`}>
                   <span className="event-tick mono">{formatTick(e.tick)}</span>
                   <span className="event-body">
                     <span className="event-title">{EVENT_LABEL[e.type] ?? e.type}</span>

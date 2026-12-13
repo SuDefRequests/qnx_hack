@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
             status = err == ETIMEDOUT ? "timeout" : "error";
             if (measured) (err == ETIMEDOUT ? timeouts : errors) += 1;
         } else if (rep.request_id != req.request_id || rep.tick != req.tick || rep.available_mask != all_nodes ||
-                   rep.target_mm_s != proposed || rep.reason != REASON_OK) {
+                   rep.target_mm_s != proposed || rep.reason != aion::REASON_NOMINAL) {
             status = "wrong_reply";
             if (measured) ++wrong;
         } else if (measured) {

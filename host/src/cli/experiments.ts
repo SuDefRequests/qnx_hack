@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
  * AION experiments E01-E07 against the QNX guest (handbook "Experiments and measurable evidence").
- * E08 (fresh-checkout reproducibility) is scripts/e08_reproduce.sh.
+ * E08 (fresh-checkout reproducibility) is scripts/e08_reproduce.sh. E09 is beyond the handbook:
+ * ontology-driven resource propagation (battery -> drive_power -> motor) and the degraded
+ * speed_limit fallback (bumper -> collision_guard), both executed on the guest.
  *
  *   node host/src/cli/experiments.ts [--out benchmarks/results/<date>] [--only E01,E06]
  *                                     [--host 192.168.91.128] [--port 7070]
  *
- * Pass criteria are computed here from the spec (max ages, fault windows), not taken from the
+ * Pass criteria are computed here from the spec and the ontology inference (max ages, failure-mode
+ * effects, single-failure impact, fault windows), not taken from the
  * engine's own events, so a wrong guest decision fails the check. Every number written is measured
  * in this run; nothing is estimated. Raw traces (one CSV row per tick) and benchmark samples are
  * written next to summary.json and summary.md.
@@ -21,7 +24,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   compileMachine,
+  CORE_ONTOLOGY,
   forkOptions,
+  inferKnowledge,
   LocalPolicy,
   replayRunAsync,
   scenarioById,
@@ -44,7 +49,7 @@ const arg = (name: string, fallback: string) => {
 };
 const today = new Date().toISOString().slice(0, 10);
 const outDir = resolve(root, arg("out", `benchmarks/results/${today}`));
-const only = new Set(arg("only", "E01,E02,E03,E04,E05,E06,E07").split(",").map((s) => s.trim().toUpperCase()));
+const only = new Set(arg("only", "E01,E02,E03,E04,E05,E06,E07,E09").split(",").map((s) => s.trim().toUpperCase()));
 const qnxHost = arg("host", process.env.AION_QNX_HOST ?? "192.168.91.128");
 const qnxPort = Number(arg("port", process.env.AION_QNX_PORT ?? "7070"));
 const BASH = process.env.AION_BASH ?? (existsSync("C:/Program Files/Git/bin/bash.exe") ? "C:/Program Files/Git/bin/bash.exe" : "bash");
@@ -213,6 +218,14 @@ const STEP = spec.step_ms;
 const maxAge = (id: string) => graph.nodes.find((n) => n.id === id)!.maxAgeTicks ?? 0;
 const ALL_NODES = (1n << BigInt(graph.nodes.length)) - 1n;
 const controlBit = bitOf(graph, spec.control.requires);
+// Deterministic ontology inference: expected detection latency per (component, failure mode)
+// and the expected impact of each single-component failure. Computed before any guest run.
+const inference = inferKnowledge(spec, graph, CORE_ONTOLOGY);
+const detectionTicks = (f: FaultWindow) => {
+  const d = inference.detection.find((x) => x.component === f.node && x.failureMode === f.kind);
+  if (!d) throw new Error(`ontology admits no failure mode ${f.kind} for ${f.node}`);
+  return d;
+};
 
 let qnx = await QnxPolicy.connect(spec, graph, qnxHost, qnxPort, { replyTimeoutMs: 500 });
 const env = {
@@ -254,9 +267,11 @@ async function runQnx(label: string, faults: FaultWindow[], extra: Partial<SimOp
 function faultChecks(run: MachineRun, fault: FaultWindow, capability: string) {
   const comp = bitOf(graph, fault.node);
   const cap = bitOf(graph, capability);
-  const invalid = fault.kind === "unavailable" || fault.kind === "invalid";
-  // A frozen sample keeps last_tick = start-1; it is unavailable once age > max_age.
-  const expected = invalid ? fault.startTick : fault.startTick + maxAge(fault.node);
+  // From the ontology: freeze_sample is detected once age > max_age (last_tick = start-1);
+  // invalidate_sample is detected on the first faulted tick.
+  const prediction = detectionTicks(fault);
+  const invalid = prediction.effect === "invalidate_sample";
+  const expected = fault.startTick + prediction.detectionTicks;
   const revoked = firstTick(run, (i) => run.outputs[i].tick >= fault.startTick && !has(run.outputs[i].availableMask, comp));
   const before = run.outputs[idx(run, expected - 1)];
   const restored = firstTick(run, (i) => run.outputs[i].tick > expected && has(run.outputs[i].availableMask, comp));
@@ -380,6 +395,63 @@ if (only.has("E03")) {
       checks: [...f.checks, ...integrityChecks(run)],
       metrics: { ...f.metrics, ...runMetrics(run, linkNs) },
       artifacts: [writeTrace(run, `E03-${key}.csv`, linkNs)],
+    });
+  }
+}
+
+/* ---------------- E09 ontology extensions (beyond the handbook) ---------------- */
+
+if (only.has("E09")) {
+  // Resource propagation: battery provides drive_power, motor consumes it.
+  {
+    const fault = scenarioById("battery_unavailable")!.faults[0];
+    const impact = inference.singleFailures.find((f) => f.component === fault.node)!;
+    const { run, linkNs } = await runQnx("E09-battery", [fault]);
+    const at = run.outputs[idx(run, fault.startTick)];
+    const lostNow = graph.nodes.filter((n) => !has(at.availableMask, bitOf(graph, n.id))).map((n) => n.id);
+    const f = faultChecks(run, fault, "locomotion");
+    record({
+      id: "E09-battery",
+      title: `${fault.node} ${fault.kind} ${fault.startTick}-${fault.endTick} (resource propagation)`,
+      method: "Invalid battery sample. Expected losses come from the ontology inference (provides/consumes/requires_all closure), computed before the run.",
+      checks: [
+        check(
+          "guest loses exactly the inferred nodes on the first faulted tick",
+          lostNow.join(",") === impact.lost.join(","),
+          `inferred [${impact.lost.join(", ")}]; guest [${lostNow.join(", ")}] at tick ${fault.startTick}`,
+        ),
+        ...f.checks,
+        ...integrityChecks(run),
+      ],
+      metrics: { ...f.metrics, inferred_lost: impact.lost, guest_lost: lostNow, ...runMetrics(run, linkNs) },
+      artifacts: [writeTrace(run, "E09-battery.csv", linkNs)],
+    });
+  }
+  // Degraded mode: losing collision_guard caps speed instead of stopping.
+  {
+    const fault = scenarioById("bumper_invalid")!.faults[0];
+    const rule = graph.law.degraded.find((d) => d.whenLost === "collision_guard")!;
+    const impact = inference.singleFailures.find((f) => f.component === fault.node)!;
+    const { run, linkNs } = await runQnx("E09-bumper", [fault]);
+    const window = run.outputs.slice(idx(run, fault.startTick), idx(run, fault.endTick));
+    const capped = window.every((o, k) => o.targetMmS === Math.min(rule.limitMmS, run.inputs[idx(run, fault.startTick) + k].proposedMmS) && o.reason === rule.reason);
+    const keptGate = window.every((o) => has(o.availableMask, controlBit));
+    const vMax = Math.max(...run.states.slice(idx(run, fault.startTick) + 30, idx(run, fault.endTick)).map((s) => s.vMmS));
+    const after = run.outputs[idx(run, fault.endTick)];
+    record({
+      id: "E09-bumper",
+      title: `${fault.node} ${fault.kind} ${fault.startTick}-${fault.endTick} (degraded ${rule.action})`,
+      method: `Invalid bumper sample. The compiled law (ontology action ${rule.action}, reason ${rule.reason}) must cap the guest target at ${rule.limitMmS} mm/s while ${spec.control.requires} stays available.`,
+      checks: [
+        check("inference predicts a slow-down, not a stop", impact.action === rule.action && impact.targetMmS === rule.limitMmS, `${impact.action} @ ${impact.targetMmS} mm/s`),
+        check(`guest target = min(proposed, ${rule.limitMmS}) with reason ${rule.reason} on every faulted tick`, capped, `${window.length} ticks`),
+        check(`${spec.control.requires} stays available (no controlled stop)`, keptGate && !run.events.some((e) => e.type === "controlled_stop"), `${window.filter((o) => has(o.availableMask, controlBit)).length}/${window.length} ticks`),
+        check(`plant settles at or below ${rule.limitMmS} mm/s`, vMax <= rule.limitMmS, `max v ${vMax} mm/s from tick ${fault.startTick + 30}`),
+        check("nominal command restored when the bumper returns", after.reason === graph.law.nominalReason && after.targetMmS === run.inputs[idx(run, fault.endTick)].proposedMmS, `tick ${fault.endTick}: target ${after.targetMmS}, reason ${after.reason}`),
+        ...integrityChecks(run),
+      ],
+      metrics: { limit_mm_s: rule.limitMmS, reason: rule.reason, max_v_in_window_mm_s: vMax, ...runMetrics(run, linkNs) },
+      artifacts: [writeTrace(run, "E09-bumper.csv", linkNs)],
     });
   }
 }

@@ -17,7 +17,7 @@
 import type { PolicyReply, PolicyRequest } from "./policy.ts";
 import { TICK_LIMIT } from "./policy.ts";
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 export const MAX_LINE = 4096;
 
 /** ERR codes shared with runtime/bridge.cpp (contracts/wire.md). */
@@ -129,7 +129,7 @@ export function parseStepReply(line: string, nodeCount: number, maxSpeedMmS: num
   const t = tokens(line);
   if (t[0] === "OK") {
     if (t.length !== 8) throw new WireError("OK needs 7 fields");
-    const reason = int(t[5], "reason", 0, 1) as 0 | 1;
+    const reason = int(t[5], "reason", 0, 15);
     return {
       requestId: int(t[1], "id", 0, Number.MAX_SAFE_INTEGER),
       tick: int(t[2], "tick", 0, TICK_LIMIT),

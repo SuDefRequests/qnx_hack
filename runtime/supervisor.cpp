@@ -41,7 +41,7 @@ union Inbox {
 };
 
 struct Stats {
-    uint64_t steps = 0, rejected = 0, reply_failures = 0, revoked = 0;
+    uint64_t steps = 0, rejected = 0, reply_failures = 0, fallback = 0;
 };
 
 StepReply evaluate_step(const StepRequest& req) {
@@ -58,9 +58,10 @@ StepReply evaluate_step(const StepRequest& req) {
     out.request_id = req.request_id;
     out.tick = req.tick;
     out.available_mask = aion::available_mask(ok);
-    const bool allowed = ok[aion::CONTROL_NODE];
-    out.target_mm_s = allowed ? req.proposed_mm_s : 0;
-    out.reason = allowed ? REASON_OK : REASON_CAPABILITY_UNAVAILABLE;
+    // The command law is generated too: gate, on-loss action and degraded fallbacks.
+    const aion::Command cmd = aion::command(ok, req.proposed_mm_s);
+    out.target_mm_s = cmd.target_mm_s;
+    out.reason = cmd.reason;
     out.eval_ns = cycles_to_ns(c1 - c0);
     return out;
 }
@@ -148,7 +149,7 @@ int main(int argc, char** argv) {
 
         const StepReply out = evaluate_step(msg.step);
         ++stats.steps;
-        if (out.reason != REASON_OK) ++stats.revoked;
+        if (out.reason != aion::REASON_NOMINAL) ++stats.fallback;  // zero or capped command
         if (verbose) {
             std::fprintf(stderr, "step id=%llu tick=%lld mask=0x%llx target=%d eval_ns=%llu\n",
                          static_cast<unsigned long long>(out.request_id), static_cast<long long>(out.tick),
@@ -161,8 +162,8 @@ int main(int argc, char** argv) {
     }
 
     name_detach(attach, 0);
-    std::printf("aion_supervisor: stopped; steps %llu revoked %llu rejected %llu reply_failures %llu\n",
-                static_cast<unsigned long long>(stats.steps), static_cast<unsigned long long>(stats.revoked),
+    std::printf("aion_supervisor: stopped; steps %llu fallback %llu rejected %llu reply_failures %llu\n",
+                static_cast<unsigned long long>(stats.steps), static_cast<unsigned long long>(stats.fallback),
                 static_cast<unsigned long long>(stats.rejected), static_cast<unsigned long long>(stats.reply_failures));
     return 0;
 }

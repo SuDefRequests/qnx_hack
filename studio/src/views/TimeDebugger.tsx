@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useWorkspace } from "../app/WorkspaceProvider";
+import { ChronosPanel } from "../components/ChronosPanel";
 import {
   Chip,
   EmptyState,
@@ -44,6 +45,10 @@ const TYPE_LABEL: Record<string, string> = {
   component_available: "Component available",
   capability_revoked: "Capability revoked",
   capability_restored: "Capability restored",
+  resource_lost: "Resource lost",
+  resource_restored: "Resource restored",
+  command_limited: "Speed limited",
+  command_restored: "Nominal command",
   controlled_stop: "Controlled stop",
   goal_reached: "Goal reached",
   fault_injected: "Fault injected",
@@ -57,6 +62,7 @@ const MARKER_LABEL: Record<string, string> = {
   fault_cleared: "Fault out",
   capability_revoked: "revoked",
   capability_restored: "restored",
+  command_limited: "Limit",
   controlled_stop: "Stop",
   goal_reached: "Goal",
 };
@@ -89,7 +95,11 @@ function buildSegments(run: MachineRun, value: (tick: number) => SegmentTone): S
 
 function evidenceTag(event: TraceEvent): string {
   if (event.type === "controlled_stop") return "capability_unavailable";
-  if (event.type === "capability_revoked") return "dependency_unavailable";
+  if (event.type === "capability_revoked" || event.type === "resource_lost") {
+    const via = event.payload.via;
+    return typeof via === "string" && via ? via : "dependency_unavailable";
+  }
+  if (event.type === "command_limited") return String(event.payload.action ?? "degraded");
   if (event.type === "component_unavailable") return String(event.payload.reason ?? "sample_unavailable");
   if (event.type === "goal_reached") return "goal";
   return event.type;
@@ -98,6 +108,7 @@ function evidenceTag(event: TraceEvent): string {
 export function TimeDebugger() {
   const { data, compile, client, replay, runtime } = useWorkspace();
   const graph = compile.graph ?? data.compile.graph!;
+  const spec = compile.spec ?? data.compile.spec!;
   const runs = data.runs;
   const [replays, setReplays] = useState<Record<string, ReplayView>>(() => ({ [data.replay.runId]: data.replay }));
   const [replaying, setReplaying] = useState(false);
@@ -211,12 +222,22 @@ export function TimeDebugger() {
           const valid = s?.valid[id] ?? false;
           const maxAge = node.maxAgeTicks ?? 0;
           if (!valid || age === null || age > maxAge) return "bad";
+          // Fresh, but lost through a relation (motor consumes drive_power).
+          if (!nodeAvailable(run, graph, t, id)) return "bad";
           if (age > maxAge * 0.7) return "warn";
           return "ok";
         }),
       };
     });
     groups.push({ group: "Components", rows: componentRows });
+    const resourceRows = graph.nodes
+      .filter((n) => n.kind === "resource")
+      .map((node) => ({
+        id: node.id,
+        kind: "resource",
+        segments: buildSegments(run, (t) => (nodeAvailable(run, graph, t, node.id) ? "ok" : "bad")),
+      }));
+    if (resourceRows.length) groups.push({ group: "Resources", rows: resourceRows });
     const capRows = graph.nodes
       .filter((n) => n.kind === "capability")
       .map((node) => ({
@@ -234,7 +255,9 @@ export function TimeDebugger() {
           segments: buildSegments(run, (t) => {
             const o = outputAt(run, t);
             if (!o) return "bad";
-            return o.targetMmS > 0 ? "ok" : "bad";
+            if (o.targetMmS === 0) return "bad";
+            // A degraded fallback (speed_limit) is in force.
+            return o.reason !== null && o.reason !== graph.law.nominalReason ? "warn" : "ok";
           }),
         },
       ],
@@ -243,7 +266,7 @@ export function TimeDebugger() {
   }, [run, graph]);
 
   const markers = useMemo(() => {
-    const wanted = new Set(["fault_injected", "fault_cleared", "capability_revoked", "capability_restored", "controlled_stop", "goal_reached"]);
+    const wanted = new Set(["fault_injected", "fault_cleared", "capability_revoked", "capability_restored", "command_limited", "controlled_stop", "goal_reached"]);
     const laneEnds: number[] = [];
     const items = run.events
       .filter((e) => wanted.has(e.type))
@@ -264,13 +287,14 @@ export function TimeDebugger() {
 
   const anchor =
     findLatestEventOfType(run, ["controlled_stop"], tick) ??
+    findLatestEventOfType(run, ["command_limited"], tick) ??
     findLatestEventOfType(run, ["capability_revoked"], tick) ??
     findLatestEventOfType(run, ["component_unavailable"], tick);
   const chain = anchor ? causalChain(run, anchor.eventId) : [];
 
   const filteredEvents = run.events.filter((e) => {
     if (eventFilter === "all") return true;
-    if (eventFilter === "capability") return e.type.startsWith("capability") || e.type === "controlled_stop";
+    if (eventFilter === "capability") return e.type.startsWith("capability") || e.type.startsWith("command") || e.type.startsWith("resource") || e.type === "controlled_stop";
     if (eventFilter === "components") return e.type.startsWith("component") || e.type.startsWith("fault");
     return e.type === "transport_error";
   });
@@ -475,7 +499,7 @@ export function TimeDebugger() {
 
         <div className="track-legend">
           <span className="legend-item"><i className="legend-swatch seg-ok" /> available / moving</span>
-          <span className="legend-item"><i className="legend-swatch seg-warn" /> near freshness limit</span>
+          <span className="legend-item"><i className="legend-swatch seg-warn" /> near freshness limit / speed limited</span>
           <span className="legend-item"><i className="legend-swatch seg-bad" /> unavailable / stopped</span>
           <span className="legend-item"><i className="legend-pin" /> capability or fault event</span>
           <span className="legend-item">Axis: seconds from run start · 20 ms per tick</span>
@@ -485,7 +509,7 @@ export function TimeDebugger() {
       <Panel
         className="dbg-chain-card"
         title="Causal failure chain"
-        subtitle="Derived from the dependency graph and the guest's availability mask; unknown evidence is shown as unknown"
+        subtitle="Recorded evidence links between events (from the compiled plan and the guest's availability mask); unknown evidence is shown as unknown"
       >
         {chain.length === 0 ? (
           <EmptyState
@@ -525,6 +549,8 @@ export function TimeDebugger() {
         )}
       </Panel>
 
+      <ChronosPanel run={run} spec={spec} graph={graph} tick={tick} onSeek={seek} onOpenRun={setRunId} />
+
       <div className="dbg-mid">
         <Panel className="dbg-inspector" title="State inspector" subtitle={`Tick ${tick} · ${formatTick(tick)}`}>
           <div className="dbg-kv-group">
@@ -536,7 +562,10 @@ export function TimeDebugger() {
           </div>
           <div className="dbg-kv-group">
             <div className="dbg-kv-title">Control</div>
-            <div className="kv"><dt>Reason</dt><dd>{output?.reason === 1 ? "CAPABILITY_UNAVAILABLE" : "OK"}</dd></div>
+            <div className="kv">
+              <dt>Command law</dt>
+              <dd>{output?.reason === null || output?.reason === undefined ? "no reply" : `${graph.law.reasons[output.reason] ?? "unknown"} (reason ${output.reason})`}</dd>
+            </div>
             <div className="kv"><dt>Fault</dt><dd>{state?.fault ?? "none"}</dd></div>
             <div className="kv"><dt>Navigation</dt><dd>{nodeAvailable(run, graph, tick, "navigation") ? "available" : "revoked"}</dd></div>
           </div>
@@ -567,12 +596,12 @@ export function TimeDebugger() {
               const age = state?.ages[id] ?? null;
               const maxAge = node.maxAgeTicks ?? 0;
               const valid = state?.valid[id] ?? false;
-              const available = valid && age !== null && age <= maxAge;
+              const available = nodeAvailable(run, graph, tick, id);
               return (
                 <div className="kv" key={id}>
                   <dt>{id}</dt>
                   <dd>
-                    {age ?? "unknown"} / {maxAge} ticks · {available ? "available" : "unavailable"}
+                    {valid ? `${age ?? "unknown"} / ${maxAge} ticks` : "invalid sample"} · {available ? "available" : "unavailable"}
                   </dd>
                 </div>
               );

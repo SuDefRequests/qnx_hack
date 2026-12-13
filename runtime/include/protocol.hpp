@@ -19,7 +19,9 @@
 namespace aion::proto {
 
 constexpr const char* SUPERVISOR_NAME = "aion_supervisor";
-constexpr uint16_t VERSION = 1;
+// 2: reasons are the generated ontology action codes (aion::Reason), and the bridge
+//    accepts a reply only if aion::reply_consistent() holds.
+constexpr uint16_t VERSION = 2;
 
 // Private message types live above the QNX system range (_IO_BASE.._IO_MAX).
 constexpr uint16_t MSG_STEP = _IO_MAX + 1;
@@ -40,14 +42,12 @@ struct StepRequest {
     uint32_t reserved2;              // 0
 };
 
-enum Reason : uint32_t { REASON_OK = 0, REASON_CAPABILITY_UNAVAILABLE = 1 };
-
 struct StepReply {
     uint64_t request_id;
     int64_t tick;
     uint64_t available_mask;  // bit i = node i available
     int32_t target_mm_s;
-    uint32_t reason;          // Reason
+    uint32_t reason;          // aion::Reason (generated from the ontology's actions)
     uint64_t eval_ns;         // policy evaluation time inside the supervisor
 };
 

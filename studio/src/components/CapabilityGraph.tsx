@@ -7,7 +7,9 @@ export type NodeStatus = "ok" | "warn" | "bad" | "neutral";
 
 interface CapNodeData extends Record<string, unknown> {
   label: string;
-  kind: "component" | "capability";
+  kind: "component" | "resource" | "capability";
+  /** Most specific ontology class (Sensor, ElectricalPower, Capability, ...). */
+  cls: string;
   status: NodeStatus;
   selected?: boolean;
 }
@@ -21,6 +23,7 @@ function CapNodeView({ data }: NodeProps<CapNode>) {
       <span className="cap-dot" aria-hidden="true" />
       <span className="cap-text">
         <span className="cap-label">{data.label}</span>
+        <span className="cap-class">{data.cls}</span>
       </span>
       <Handle type="source" position={Position.Bottom} className="cap-handle" />
     </div>
@@ -59,12 +62,8 @@ export function CapabilityGraph({
       seen.add(id);
       const parents = graph.edges.filter((e) => e.target === id).map((e) => e.source);
       const node = byId.get(id);
-      const d =
-        node?.kind === "component"
-          ? 0
-          : parents.length === 0
-            ? 1
-            : 1 + Math.max(...parents.map((p) => depthOf(p, new Set(seen))));
+      // Rows follow the dependency order: battery -> drive_power -> motor -> locomotion.
+      const d = parents.length === 0 ? (node?.kind === "capability" ? 1 : 0) : 1 + Math.max(...parents.map((p) => depthOf(p, new Set(seen))));
       depth.set(id, d);
       return d;
     };
@@ -94,6 +93,7 @@ export function CapabilityGraph({
           data: {
             label: id,
             kind: def.kind,
+            cls: def.classes[0] ?? def.kind,
             status: statusOf(id),
             selected: selectedId === id,
           },
@@ -125,7 +125,8 @@ export function CapabilityGraph({
           strokeWidth: 1.3,
           strokeDasharray: targetStatus === "bad" ? "4 3" : undefined,
         },
-        label: e.relation === "any_of" ? "any_of" : undefined,
+        // requires_all is the default reading of an arrow; name every other ontology relation.
+        label: e.relation !== "requires_all" ? e.relation : undefined,
         labelStyle: { fill: "var(--graph-meta)", fontSize: 12 },
         labelBgStyle: { fill: "var(--graph-bg)" },
       };

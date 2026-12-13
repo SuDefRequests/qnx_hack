@@ -83,7 +83,12 @@ describe("host API", () => {
     const scenarios = await h.get("/scenarios");
     expect(scenarios.body.scenarios.map((s: { id: string }) => s.id)).toContain("lidar_dropout");
     const graph = await h.get("/graph");
-    expect(graph.body.graph.nodes.length).toBe(8);
+    expect(graph.body.graph.nodes.length).toBe(11);
+    const onto = await h.get("/ontology");
+    expect(onto.body.ref).toBe("aion-core@1");
+    expect(onto.body.hash).toMatch(/^[0-9a-f]{64}$/);
+    const kg = await h.get("/knowledge");
+    expect(kg.body.inference.singleFailures.find((f: { component: string }) => f.component === "bumper").action).toBe("speed_limit");
     const status = await h.get("/runtime/status");
     expect(status.body).toMatchObject({
       connected: true,
@@ -153,6 +158,14 @@ describe("host API", () => {
     expect(replay.body).toMatchObject({ run_id: id, mismatches: 0, mode: "LIVE_QNX", transport_errors: 0 });
     expect(replay.body.compared_ticks).toBe(run.outputs.length);
 
+    // CHRONOS: the stop is explained back to the LiDAR fault through ontology relations.
+    const chronos = await h.get(`/runs/${id}/chronos?node=navigation&tick=250`);
+    expect(chronos.status).toBe(200);
+    expect(chronos.body.query.root_faults.map((f: { node: string }) => f.node)).toEqual(["lidar"]);
+    expect(chronos.body.query.explanation.map((s: { node: string }) => s.node)).toEqual(expect.arrayContaining(["navigation", "localization", "lidar"]));
+    expect(chronos.body.query.minimal_repairs).toEqual([[{ node: "lidar", kind: "dropout", startTick: 200, endTick: 300 }]]);
+    expect((await h.get(`/runs/${id}/chronos?node=ghost&tick=250`)).status).toBe(422);
+
     // Fork before the fault with a shorter dropout.
     const fork = await h.post(`/runs/${id}/fork`, {
       fork_tick: 150,
@@ -219,6 +232,10 @@ describe("host API", () => {
     expect((await h.post("/runs", { faults: [{ node: "planner2", kind: "dropout", start_tick: 5, end_tick: 9 }] })).status).toBe(422);
     expect((await h.post("/runs", { faults: [{ node: "lidar", kind: "dropout", start_tick: 9, end_tick: 5 }] })).status).toBe(422);
     expect((await h.post("/runs", "[1,2]")).status).toBe(422);
+    // The ontology admits "delay" only for services, not for a sensor.
+    const delay = await h.post("/runs", { faults: [{ node: "lidar", kind: "delay", start_tick: 5, end_tick: 9 }] });
+    expect(delay.status).toBe(422);
+    expect(delay.body.error).toMatch(/does not apply/);
     const big = await fetch(`${h.base}/compile`, { method: "POST", body: "x".repeat(300 * 1024) }).catch(() => null);
     if (big) expect(big.status).toBe(413);
     expect((await h.get("/nothing")).status).toBe(404);
