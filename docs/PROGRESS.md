@@ -1,6 +1,6 @@
 # AION progress
 
-Branch `feat/studio-dev`. Updated 2026-12-13, 21:45 IST.
+Branch `feat/studio-dev`. Updated 2026-12-13, 21:30 IST.
 
 ## Completed
 
@@ -36,6 +36,8 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:45 IST.
 | Studio lint | 9 warnings that already existed in `TimeDebugger.tsx` (hook deps) |
 | `npm test`: host, 5 tests (spec-mismatch refusal, live-equivalent run over TCP, ERR → zero command, garbage line → MALFORMED, silent guest → FAILED) | **pass** |
 | `npm run qnx:run` against the QNX guest | **pass** (see Step 2) |
+| `npm test`: host, 15 tests in total. `qnx.test.ts` (6) adds SYS identity and old-bridge tolerance. `server.test.ts` (9) covers: status/graph/scenarios; CORS; compile without deploy; run → events paging → states window → replay → fork → disk reload; 503 with no guest and SIMULATED labelling; 409 on a spec mismatch; input validation (bad ids, faults, body size); WS telemetry with a live fault and stop; guest vanishing mid-run → FAILED and reconnect. The fake bridge stands in for QNX in these tests. | **pass**, 4 repeated runs |
+| Host API against the real QNX guest | **pass** (see Step 3) |
 
 **QNX target and first native execution** ([evidence](evidence/2026-12-13-first-qnx-run.md))
 - QNX SDP 8.0 (Build 141) is installed at `D:\QNXHACKS`. The q++ / GCC 12.2.0 `gcc_ntox86_64` toolchain works.
@@ -67,11 +69,41 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:45 IST.
   - fork with an earlier repair: goal at tick 412 instead of 492;
   - guest eval p50 36–47 ns; MsgSend p50 4.3–12.6 µs, p99 31–34 µs.
 
+**Step 3: host API server** ([evidence](evidence/2026-12-13-host-api-live.md))
+- `npm run serve` starts `host/src/cli/serve.ts`. It compiles `specifications/warehouse_bot.yaml` and serves on `127.0.0.1:8000`. Overrides: `AION_PORT`, `AION_QNX_HOST`, `AION_QNX_PORT`, `AION_RUNS_DIR`, `AION_ORIGINS`.
+- `host/src/server.ts` uses plain `node:http` plus `ws`.
+  - It binds to loopback only, and CORS is limited to the Studio dev origins.
+  - Request bodies are capped at 256 KiB. Run ids must match `^[A-Za-z0-9_-]{1,64}$` before they are used in a path.
+  - It never runs shell commands; build and deploy remain explicit scripts.
+- Routes:
+  - `GET /health`, `/scenarios`, `/graph`, `/runtime/status`;
+  - `POST /compile`: generation only; reports `matches_deployed`, which is `null` when the guest has not been asked yet;
+  - `GET /runs`, `POST /runs`, `GET /runs/{id}` (partial while running);
+  - `GET /runs/{id}/events?since_event_id&limit`, `GET /runs/{id}/states?from_tick&to_tick`;
+  - `POST /runs/{id}/stop|faults|replay|fork`.
+- `WS /telemetry` sends `{type, run_id, seq, payload}` with types `status`, `run`, `tick`, `fault`, `replay` and `error`. A status frame is sent on connect.
+- `host/src/orchestrator.ts`:
+  - one operation at a time (run, fork or replay); a second request gets 409;
+  - QNX is the default backend. A missing guest gives 503 and a spec mismatch gives 409; the host model is never substituted silently.
+  - `backend: "simulated"` is explicit and labelled `SIMULATED`;
+  - `pace: realtime` (20 ms/tick) or `fast`;
+  - live fault injection accepts future ticks only.
+- `host/src/runtime.ts`: one guest connection. A `SYS` heartbeat runs only while idle. Status shows the guest OS from `uname`, the build id, the guest spec hash (also on a mismatch), `spec_match` and the last error.
+- `host/src/store.ts`: writes `runs/<id>/` (`meta.json`, JSONL inputs/outputs/states/events written as the run streams, `checkpoints.json`, `metrics.json`, `replays.jsonl`). Files are written fully when the run finishes. On restart the run list is reloaded; a run left `RUNNING` is marked `FAILED`.
+- Wire protocol: `SYS` was added to the bridge, the codec and `contracts/wire.md`. A bridge without `SYS` (it answers `ERR 0 6`) is still accepted.
+- `engine/src/scenarios.ts` holds the shared scenario catalogue: nominal, lidar_dropout, imu_stale, motor_unavailable, planner_delay.
+- **Live on QNX through the API:**
+  - LiDAR dropout run in real time: 493 ticks in 9,958 ms; revoked at 205, restored at 300; 0 shadow mismatches;
+  - replay: 0/493 mismatches; fork: 0/263;
+  - live motor fault revoked on its start tick;
+  - stop → `STOPPED`;
+  - bridge killed mid-run → `FAILED` with a zero command, and the link recovered after restart.
+
 ## Not done yet
 
-- **Step 3, host orchestrator:** the HTTP + WebSocket API (handbook routes) on top of `QnxPolicy`, JSONL run storage under `runs/`, one-run lock, runtime status endpoint.
-- **Step 4, Studio live:** views read runs through the client; telemetry; disconnected and hash-mismatch states.
+- **Step 4, Studio live:** views read runs through the client (`VITE_AION_API=http://127.0.0.1:8000`). Also needed: telemetry, disconnected and hash-mismatch states, `GET /runs` in the client, and IPC shown as "not measured" in SIMULATED mode.
 - **Steps 5–6:** experiments E01–E08, benchmarks, LICENSE (team to confirm Apache-2.0), README, video, Devpost.
+- Commit the bridge `SYS` change, then rebuild so the deployed build id is clean (currently `…-dirty`).
 
 ## Blockers
 
@@ -87,7 +119,8 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:45 IST.
 
 - Verified: port 7070 on the guest is reachable from the host over VMware NAT.
 - Verified: `name_attach` is permitted in this image (`--secpol` is off by default).
+- Not verified: why MsgSend latency is higher on real-time-paced runs (p50 15–19 µs) than on back-to-back runs (about 4 µs). The guess is guest idle or VM scheduling between 20 ms steps. Measure in E05 before stating any cause.
 
 ## Next task
 
-Step 3: build the host API server in `host/` (handbook routes plus `WS /telemetry`) on top of `QnxPolicy` and the engine, with JSONL run persistence. Then switch the Studio to the live client.
+Step 4: switch Studio to the live API. That covers the run list, run/replay/fork actions, telemetry over WS, the runtime status bar (connected / disconnected / spec mismatch), and Experiment Lab running through `POST /runs` and `POST /runs/{id}/fork` instead of calling `simulateRun` locally.

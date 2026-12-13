@@ -19,6 +19,7 @@
     "compile:spec": "node engine/src/cli/aionc.ts compile specifications/warehouse_bot.yaml --out generated",
     "check:generated": "node engine/src/cli/aionc.ts check specifications/warehouse_bot.yaml --out generated",
     "qnx:build": "scripts\\build_qnx.bat",
-    "qnx:run": "node host/src/cli/qnx-run.ts"
+    "qnx:run": "node host/src/cli/qnx-run.ts",
+    "serve": "node host/src/cli/serve.ts"
   }
 }

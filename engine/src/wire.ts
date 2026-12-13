@@ -6,6 +6,8 @@
  *   host -> guest   STEP <id> <tick> <valid_mask> <last_0> ... <last_n-1> <proposed_mm_s>
  *   guest -> host   OK <id> <tick> <available_mask> <target_mm_s> <reason> <eval_ns> <ipc_ns>
  *   guest -> host   ERR <id> <code> <ipc_ns>
+ *   host -> guest   SYS
+ *   guest -> host   SYS <sysname> <release> <machine> <nodename>
  *   host -> guest   QUIT
  *
  * ASCII, one request per line, '\n' terminated, decimal integers only, at
@@ -72,6 +74,27 @@ export function encodeHello(): string {
 
 export function encodeQuit(): string {
   return "QUIT\n";
+}
+
+export function encodeSys(): string {
+  return "SYS\n";
+}
+
+export interface SysReply {
+  sysname: string;
+  release: string;
+  machine: string;
+  nodename: string;
+}
+
+const SAFE_TOKEN = /^[A-Za-z0-9._-]{1,64}$/;
+
+/** Parses `SYS <sysname> <release> <machine> <nodename>` (the guest's uname). */
+export function parseSys(line: string): SysReply {
+  const t = tokens(line);
+  if (t.length !== 5 || t[0] !== "SYS") throw new WireError("expected SYS <sysname> <release> <machine> <nodename>");
+  for (const v of t.slice(1)) if (!SAFE_TOKEN.test(v)) throw new WireError("unsafe SYS token");
+  return { sysname: t[1], release: t[2], machine: t[3], nodename: t[4] };
 }
 
 export function encodeStep(request: PolicyRequest, componentCount: number, maxSpeedMmS: number): string {

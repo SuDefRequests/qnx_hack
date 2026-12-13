@@ -10,7 +10,9 @@ import {
   encodeHello,
   encodeQuit,
   encodeStep,
+  encodeSys,
   parseHello,
+  parseSys,
   parseStepReply,
   WireError,
   type MachineGraph,
@@ -18,6 +20,7 @@ import {
   type PolicyBackend,
   type PolicyReply,
   type PolicyRequest,
+  type SysReply,
 } from "@aion/engine";
 
 export class QnxLinkError extends Error {
@@ -135,6 +138,8 @@ export interface QnxIdentity {
   port: number;
   specHash: string;
   buildId: string;
+  /** The guest's uname(), or null if the bridge predates the SYS command. */
+  sys: SysReply | null;
 }
 
 /** Evaluates every policy step inside the QNX guest (aion_bridge -> aion_supervisor). */
@@ -180,11 +185,36 @@ export class QnxPolicy implements PolicyBackend {
       client.close();
       throw new SpecMismatchError(hello.specHash, graph.specHash);
     }
-    return new QnxPolicy(client, spec, graph, { host, port, specHash: hello.specHash, buildId: hello.buildId }, options.replyTimeoutMs ?? 500);
+    let sys: SysReply | null = null;
+    try {
+      const line = await client.request(encodeSys(), options.replyTimeoutMs ?? 500);
+      if (!line.startsWith("ERR")) sys = parseSys(line);
+    } catch (err) {
+      if (!(err instanceof WireError)) {
+        client.close();
+        throw err;
+      }
+    }
+    return new QnxPolicy(
+      client,
+      spec,
+      graph,
+      { host, port, specHash: hello.specHash, buildId: hello.buildId, sys },
+      options.replyTimeoutMs ?? 500,
+    );
   }
 
   get connected(): boolean {
     return this.client.closed === null;
+  }
+
+  /** Liveness check while idle (SYS round trip). Throws and closes the link on failure. */
+  async ping(): Promise<void> {
+    const line = await this.client.request(encodeSys(), this.replyTimeoutMs);
+    if (!line.startsWith("SYS ") && !line.startsWith("ERR ")) {
+      this.client.close();
+      throw new QnxLinkError(`unexpected heartbeat reply: ${line.slice(0, 60)}`);
+    }
   }
 
   async step(request: PolicyRequest): Promise<PolicyReply> {

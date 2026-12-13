@@ -1,65 +1,7 @@
-import net from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  compileMachine,
-  DEFAULT_SPEC_YAML,
-  LocalPolicy,
-  simulateRun,
-  simulateRunAsync,
-  type MachineGraph,
-  type MachineRun,
-  type MachineSpec,
-} from "@aion/engine";
+import { simulateRun, simulateRunAsync, type MachineRun } from "@aion/engine";
 import { QnxPolicy, SpecMismatchError } from "../src/qnx.ts";
-
-async function compiled() {
-  const r = await compileMachine(DEFAULT_SPEC_YAML);
-  return { spec: r.spec!, graph: r.graph! };
-}
-
-type Behaviour = (stepLine: string, defaultReply: string, tick: number) => string | null;
-
-/** A stand-in for aion_bridge that answers with the host model (tests only). */
-function fakeBridge(spec: MachineSpec, graph: MachineGraph, opts: { hash?: string; behaviour?: Behaviour } = {}) {
-  const local = new LocalPolicy(spec, graph);
-  const ncomp = graph.componentOrder.length;
-  const server = net.createServer((sock) => {
-    let buf = "";
-    sock.setEncoding("ascii");
-    sock.on("data", (chunk: string) => {
-      buf += chunk;
-      let k: number;
-      while ((k = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, k);
-        buf = buf.slice(k + 1);
-        if (line === "HELLO") {
-          sock.write(`HELLO 1 ${opts.hash ?? graph.specHash} test-bridge\n`);
-        } else if (line === "QUIT") {
-          sock.end();
-        } else if (line.startsWith("STEP ")) {
-          const t = line.split(" ").slice(1).map(Number);
-          const [id, tick, mask] = t;
-          const reply = local.step({
-            requestId: id,
-            tick,
-            validMask: BigInt(mask),
-            lastTicks: t.slice(3, 3 + ncomp),
-            proposedMmS: t[3 + ncomp],
-          });
-          const ok = `OK ${id} ${tick} ${reply.availableMask} ${reply.targetMmS} ${reply.reason} 40 3000\n`;
-          const out = opts.behaviour ? opts.behaviour(line, ok, tick) : ok;
-          if (out !== null) sock.write(out);
-        }
-      }
-    });
-  });
-  return new Promise<{ port: number; close: () => void }>((resolve) =>
-    server.listen(0, "127.0.0.1", () => {
-      const port = (server.address() as net.AddressInfo).port;
-      resolve({ port, close: () => server.close() });
-    }),
-  );
-}
+import { compiled, fakeBridge } from "./fake-bridge.ts";
 
 const tuples = (run: MachineRun) =>
   run.outputs.map((o, i) => `${o.tick}|${o.availableMask}|${o.targetMmS}|${o.reason}|${run.states[i].xMm}|${run.states[i].vMmS}`);
@@ -129,5 +71,20 @@ describe("QnxPolicy over TCP", () => {
     const last = run.outputs[run.outputs.length - 1];
     expect(last).toMatchObject({ tick: 80, transportStatus: "DISCONNECTED", targetMmS: 0 });
     expect(qnx.connected).toBe(false);
+  });
+
+  it("reads the guest identity with SYS, and tolerates a bridge without SYS", async () => {
+    const { spec, graph } = await compiled();
+    const withSys = await fakeBridge(spec, graph);
+    const old = await fakeBridge(spec, graph, { noSys: true });
+    cleanups.push(withSys.close, old.close);
+    const a = await QnxPolicy.connect(spec, graph, "127.0.0.1", withSys.port);
+    const b = await QnxPolicy.connect(spec, graph, "127.0.0.1", old.port);
+    cleanups.push(() => a.close(), () => b.close());
+    expect(a.identity.sys).toEqual({ sysname: "FakeOS", release: "0.0", machine: "x86_64", nodename: "fake-node" });
+    expect(b.identity.sys).toBeNull();
+    expect(b.connected).toBe(true);
+    await a.ping();
+    expect(a.connected).toBe(true);
   });
 });

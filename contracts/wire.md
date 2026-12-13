@@ -15,6 +15,8 @@ These contracts are frozen. Changing any of them needs a version bump and a revi
 | host → guest | `STEP <id> <tick> <valid_mask> <last_0> … <last_{n-1}> <proposed_mm_s>` | `last_i` follows component order (alphabetical) and is `-1` if the component was never sampled. `tick` is 0..1,000,000. |
 | guest → host | `OK <id> <tick> <available_mask> <target_mm_s> <reason> <eval_ns> <ipc_ns>` | `eval_ns` is measured inside the supervisor with `ClockCycles`. `ipc_ns` is the bridge's `MsgSend` round trip. |
 | guest → host | `ERR <id> <code> <ipc_ns>` | The command is implicitly zero. `id` is `0` if it couldn't be parsed. |
+| host → guest | `SYS` | Asks for the guest's identity |
+| guest → host | `SYS <sysname> <release> <machine> <nodename>` | Fields come from the guest's `uname()` and are reduced to `[A-Za-z0-9._-]`. |
 | host → guest | `QUIT` | The guest closes the connection. |
 
 ERR codes (`runtime/include/protocol.hpp`, `engine/src/wire.ts`):
@@ -26,7 +28,7 @@ ERR codes (`runtime/include/protocol.hpp`, `engine/src/wire.ts`):
 | 3 | IPC_ERROR | Any other `MsgSend` failure |
 | 4 | SUPERVISOR_UNAVAILABLE | `name_open` failed or the supervisor died. The bridge reopens on the next request. |
 | 5 | BAD_SUPERVISOR_REPLY | The reply's id, tick, mask, target or reason is inconsistent |
-| 6 | UNKNOWN_COMMAND | Verb other than HELLO / STEP / QUIT |
+| 6 | UNKNOWN_COMMAND | Verb other than HELLO / STEP / SYS / QUIT |
 | 7 | SPEC_MISMATCH | The bridge and supervisor were built from different specs |
 
 How the host handles replies (`engine/src/policy.ts` `checkReply`, `host/src/qnx.ts`):

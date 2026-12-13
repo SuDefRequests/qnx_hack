@@ -11,6 +11,7 @@
 #include <sys/dispatch.h>
 #include <sys/neutrino.h>
 #include <sys/socket.h>
+#include <sys/utsname.h>
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -207,6 +208,22 @@ std::string handle_line(char* line, Supervisor& sup, Stats& stats) {
         return std::string("HELLO 1 ") + aion::SPEC_HASH + " " + AION_BUILD_ID + "\n";
     }
     if (!std::strcmp(tok[0], "QUIT") && n == 1) return std::string();
+    if (!std::strcmp(tok[0], "SYS") && n == 1) {
+        // Guest identity from uname(); every field reduced to safe wire tokens.
+        struct utsname u {};
+        uname(&u);
+        auto token = [](const char* s) {
+            std::string t;
+            for (; *s && t.size() < 64; ++s) {
+                const char c = *s;
+                const bool safe = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                                  c == '.' || c == '_' || c == '-';
+                t += safe ? c : '_';
+            }
+            return t.empty() ? std::string("unknown") : t;
+        };
+        return "SYS " + token(u.sysname) + " " + token(u.release) + " " + token(u.machine) + " " + token(u.nodename) + "\n";
+    }
 
     if (std::strcmp(tok[0], "STEP") != 0) {
         ++stats.bad_requests;

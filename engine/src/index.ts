@@ -9,3 +9,4 @@ export * from "./evaluate.ts";
 export * from "./policy.ts";
 export * from "./wire.ts";
 export * from "./sim.ts";
+export * from "./scenarios.ts";

@@ -15,6 +15,8 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# Running executables cannot be overwritten on QNX: stop them before deploying.
+scripts/qnx_ssh.sh run 'slay -f aion_bridge aion_supervisor >/dev/null 2>&1; sleep 0.3; true'
 if [ "$DEPLOY" = 1 ]; then scripts/qnx_ssh.sh deploy build/aion_supervisor build/aion_bridge; fi
 scripts/qnx_ssh.sh run "cd /tmp/aion
 slay -f aion_bridge aion_supervisor >/dev/null 2>&1; sleep 0.3
