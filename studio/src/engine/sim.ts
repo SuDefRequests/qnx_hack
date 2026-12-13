@@ -1,3 +1,4 @@
+import { ruleText } from "./codegen";
 import { componentReason, evaluate } from "./evaluate";
 import type {
   EventSource,
@@ -57,7 +58,7 @@ function toUs(ns: number): number {
 }
 
 function faultAt(faults: FaultWindow[], component: string, tick: number): FaultWindow | undefined {
-  return faults.find((f) => f.node === component && tick >= f.startTick && tick < f.endTick);
+  return faults.find((f) => f.node === component && tick >= f.startTick && (f.endTick === null || tick < f.endTick));
 }
 
 function sampleFor(
@@ -244,9 +245,15 @@ export function simulateRun(options: SimOptions): MachineRun {
       if (was !== now) {
         const cap = spec.capabilities.find((c) => c.id === id)!;
         const parents: number[] = [];
+        let contributors: string[] = [];
         if (!now) {
-          for (const dep of [...cap.all_of, ...(cap.any_of ?? [])]) {
-            if (ev.ok[dep] === false && lastEvidence.has(dep)) parents.push(lastEvidence.get(dep)!);
+          // Only prerequisites that actually blocked the rule: failed all_of members, and the whole
+          // any_of group when none of its alternatives is available.
+          contributors = [...cap.all_of].sort().filter((dep) => ev.ok[dep] === false);
+          const anyOf = cap.any_of ?? [];
+          if (anyOf.length > 0 && !anyOf.some((dep) => ev.ok[dep] === true)) contributors.push(...[...anyOf].sort());
+          for (const dep of contributors) {
+            if (lastEvidence.has(dep)) parents.push(lastEvidence.get(dep)!);
           }
         } else if (lastRevoke.has(id)) {
           parents.push(lastRevoke.get(id)!);
@@ -259,8 +266,9 @@ export function simulateRun(options: SimOptions): MachineRun {
           parents,
           {
             available: now,
-            rule: cap.all_of.join(" && "),
-            reason: now ? "dependencies_available" : "dependency_unavailable",
+            rule: ruleText(spec, id),
+            reason: now ? "dependencies_available" : contributors.length > 0 ? "dependency_unavailable" : "unknown",
+            ...(now ? {} : { unavailable_prerequisites: contributors.join(",") }),
           },
           true,
         );

@@ -236,9 +236,9 @@ export function Metric({
    Key / value
    ============================================================ */
 
-export function KeyValue({ label, children }: { label: ReactNode; children: ReactNode }) {
+export function KeyValue({ label, children, stack = false }: { label: ReactNode; children: ReactNode; stack?: boolean }) {
   return (
-    <div className="kv">
+    <div className={stack ? "kv kv-stack" : "kv"}>
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>

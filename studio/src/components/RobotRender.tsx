@@ -4,7 +4,7 @@ export function RobotRender({ className = "" }: { className?: string }) {
       className={className}
       viewBox="0 0 320 210"
       role="img"
-      aria-label="Illustration of the WarehouseBot autonomous mobile robot"
+      aria-label="Illustration of a mobile robot"
     >
       <defs>
         <linearGradient id="rb-body" x1="0" y1="0" x2="0" y2="1">

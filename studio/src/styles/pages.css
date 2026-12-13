@@ -370,10 +370,11 @@
   list-style: none;
 }
 .exp-runstatus-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  padding: 9px 20px;
+  gap: 2px 10px;
+  padding: 10px 20px;
   border-bottom: 1px solid var(--line);
   font-size: var(--fs-sm);
 }
@@ -385,12 +386,15 @@
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.exp-runstatus-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.exp-runstatus-item .status {
+  justify-self: end;
   white-space: nowrap;
+}
+.exp-runstatus-label {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
   color: var(--text-2);
 }
 
@@ -692,4 +696,140 @@
   .cmp-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Time Debugger: status notes and host rule evidence */
+.dbg-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.dbg-note.is-ok {
+  border-color: var(--success-line);
+  background: var(--success-soft);
+  color: var(--success);
+}
+.dbg-note.is-bad {
+  border-color: var(--danger-soft);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.dbg-chain-card .dbg-note {
+  margin-top: var(--space-3);
+}
+.dbg-rule-table {
+  margin-top: var(--space-4);
+  font-size: var(--fs-xs);
+}
+.dbg-rule-table td.mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  word-break: break-word;
+}
+.track-seg {
+  cursor: pointer;
+}
+
+/* ---------- Machine Builder banners ---------- */
+
+.mb-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: var(--space-3);
+  padding: 10px 14px;
+  border: 1px solid var(--warning);
+  border-radius: 10px;
+  background: var(--warning-soft);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.mb-banner svg {
+  flex: none;
+  margin-top: 2px;
+}
+.mb-banner.is-bad {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Experiment Lab: setup form ---------- */
+
+.exp-form {
+  gap: 14px;
+}
+.exp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.exp-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.exp-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.exp-section-meta {
+  font-weight: var(--fw-regular, 400);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.exp-ticks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.exp-form .field-hint {
+  line-height: 1.4;
+}
+.exp-howto {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.exp-howto summary {
+  cursor: pointer;
+  color: var(--text-3);
+}
+.exp-howto p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+.exp-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 6px 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.kv-stack {
+  flex-direction: column;
+  gap: 2px;
+}
+.kv-stack dd {
+  text-align: left;
 }

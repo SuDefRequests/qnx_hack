@@ -1,0 +1,66 @@
+schema_version: 1
+machine: aion_rover
+step_ms: 20
+
+# Physical rover: Raspberry Pi 4 (QNX 8.0) + ESP32 I/O board over UART.
+# `source` binds each component to a hardware channel of aion_controller.
+# Calibration lives here so the controller and the MCU never disagree.
+
+components:
+  lidar:
+    kind: sensor
+    max_age_ticks: 8
+    description: LD06/LD19 2D LiDAR, front sector minimum distance (~10 Hz)
+    config:
+      source: mcu.lidar
+      stop_distance_mm: 300
+      decel_mm_s2: 400
+
+  encoders:
+    kind: sensor
+    max_age_ticks: 3
+    description: Quadrature wheel encoders (odometry)
+    config:
+      source: mcu.encoders
+      ticks_per_rev: 1320
+      wheel_diameter_mm: 65
+
+  motor:
+    kind: actuator
+    max_age_ticks: 5
+    description: TB6612FNG dual motor driver, closed-loop on the ESP32
+    config:
+      source: mcu.motor
+
+  motor_power:
+    kind: power
+    max_age_ticks: 3
+    description: Motor supply after the hardware e-stop contactor
+    config:
+      source: mcu.motor_power
+
+  planner:
+    kind: service
+    max_age_ticks: 2
+    description: Goal/obstacle speed planner inside aion_controller
+    config:
+      source: controller.planner
+
+capabilities:
+  obstacle_sensing:
+    all_of: [lidar]
+
+  odometry:
+    all_of: [encoders]
+
+  locomotion:
+    all_of: [motor, motor_power]
+
+  navigation:
+    all_of: [obstacle_sensing, odometry, locomotion, planner]
+
+control:
+  requires: navigation
+  max_speed_mm_s: 400
+  fallback: zero_velocity_target
+  ipc_timeout_ms: 5

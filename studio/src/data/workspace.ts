@@ -1,3 +1,6 @@
+import { AION_API_URL, createLiveClient } from "../api/client";
+import type { AionClient, ApiWorkspace } from "../api/client";
+import { authHeaders, currentToken, notifyUnauthorized } from "../auth/session";
 import { compileMachine } from "../engine/compile";
 import { replayRun } from "../engine/sim";
 import type { ReplayReport } from "../engine/sim";
@@ -16,6 +19,11 @@ export interface WorkspaceData {
   replay: ReplayReport;
   runtime: RuntimeStatus;
   loadedAt: string;
+  /** Where the runs came from: the in-browser engine or the FastAPI host. */
+  source: "local" | "host";
+  /** The active workspace (robot project) and every workspace the host knows. */
+  workspace: { id: string; name: string };
+  workspaces: ApiWorkspace[];
 }
 
 export const WORKSPACE_META = {
@@ -27,6 +35,73 @@ export const WORKSPACE_META = {
 };
 
 export async function loadWorkspace(): Promise<WorkspaceData> {
+  if (AION_API_URL) return loadHostWorkspace(createLiveClient(AION_API_URL));
+  return loadLocalWorkspace();
+}
+
+const MAX_BOOT_RUNS = 12;
+
+/** Loads the current specification, recorded runs and runtime status from the host API. */
+async function loadHostWorkspace(client: AionClient): Promise<WorkspaceData> {
+  const [specBody, runtime, summaries, wsList] = await Promise.all([
+    fetch(`${AION_API_URL!.replace(/\/$/, "")}/machine/specification`, { headers: authHeaders() }).then(async (r) => {
+      if (r.status === 401 && currentToken()) notifyUnauthorized();
+      if (!r.ok) throw new Error(`GET /machine/specification failed (${r.status})`);
+      return (await r.json()) as { yaml: string };
+    }),
+    client.getRuntimeStatus(),
+    client.listRuns(),
+    client.listWorkspaces(),
+  ]);
+  const activeWs = wsList.workspaces.find((w) => w.id === wsList.active_id);
+  const compile = await client.compile(specBody.yaml);
+  if (!compile.ok || !compile.spec || !compile.graph) {
+    throw new Error("The host's current machine specification does not compile; fix it via PUT /machine/specification.");
+  }
+  const finished = summaries.filter(
+    (r) => r.kind !== "replay" && r.status !== "CREATED" && r.status !== "RUNNING",
+  );
+  if (finished.length === 0) {
+    throw new Error(
+      `Workspace "${activeWs?.name ?? wsList.active_id}" has no recorded runs yet. Start one with POST /runs (or enable AION_SEED_DEMO_RUNS) and reload.`,
+    );
+  }
+  // Prefer runs recorded with the current specification; older specs stay reachable by run id.
+  const sameSpec = finished.filter((r) => r.spec_hash === compile.specHash);
+  const pool = sameSpec.length > 0 ? sameSpec : finished;
+  const loaded = await Promise.all(pool.slice(0, MAX_BOOT_RUNS).map((r) => client.getRun(r.run_id)));
+  const runs = loaded.filter((r): r is MachineRun => r !== null).reverse(); // oldest first, like the local demo
+  const latest = (pred: (r: MachineRun) => boolean) => [...runs].reverse().find(pred);
+  const byScenario = (s: string) => latest((r) => r.meta.scenario === s && r.meta.kind !== "fork");
+  const nominal = byScenario("E01") ?? latest((r) => r.meta.faults.length === 0) ?? runs[runs.length - 1];
+  const faulty = byScenario("E02") ?? latest((r) => r.metrics.firstRevocationTick !== null) ?? nominal;
+  const imu = byScenario("E03") ?? faulty;
+  const fork = latest((r) => r.meta.parentRunId === faulty.meta.runId) ?? latest((r) => r.meta.kind === "fork") ?? faulty;
+  const replay = (await client.getReplayStatus(faulty.meta.runId)) ?? {
+    runId: faulty.meta.runId,
+    comparedTicks: 0,
+    mismatches: 0,
+    firstMismatchTick: null,
+    note: "not replayed yet",
+  };
+  return {
+    specYaml: specBody.yaml,
+    compile,
+    runs,
+    nominal,
+    faulty,
+    imu,
+    fork,
+    replay,
+    runtime,
+    loadedAt: new Date().toISOString(),
+    source: "host",
+    workspace: { id: wsList.active_id, name: activeWs?.name ?? "Workspace" },
+    workspaces: wsList.workspaces,
+  };
+}
+
+async function loadLocalWorkspace(): Promise<WorkspaceData> {
   const specYaml = DEFAULT_SPEC_YAML;
   const compile = await compileMachine(specYaml);
   if (!compile.ok || !compile.spec || !compile.graph) {
@@ -98,5 +173,8 @@ export async function loadWorkspace(): Promise<WorkspaceData> {
     replay,
     runtime,
     loadedAt: new Date().toISOString(),
+    source: "local",
+    workspace: { id: WORKSPACE_META.id, name: WORKSPACE_META.name },
+    workspaces: [],
   };
 }

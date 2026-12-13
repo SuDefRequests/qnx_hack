@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "aion/machine_schema/v1",
+  "title": "AION machine specification (schema_version 1)",
+  "description": "Structural contract for the machine DSL. The authoritative validator is backend/app/compiler/spec.py, which also rejects YAML duplicate keys, aliases, non-string keys, documents over 64 KiB, unknown dependencies, self/duplicate dependencies, capability cycles and identifier collisions, and reports each problem with a code, path, line and column.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "machine", "step_ms", "components", "capabilities", "control"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "machine": { "$ref": "#/$defs/identifier" },
+    "step_ms": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Logical step length. The simulator and runtime use 20." },
+    "components": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/component" }
+    },
+    "capabilities": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/capability" }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requires", "max_speed_mm_s", "fallback", "ipc_timeout_ms"],
+      "properties": {
+        "requires": { "$ref": "#/$defs/identifier", "description": "A declared capability that gates motion." },
+        "max_speed_mm_s": { "type": "integer", "minimum": 1, "maximum": 800 },
+        "fallback": { "enum": ["zero_velocity_target"] },
+        "ipc_timeout_ms": { "type": "integer", "minimum": 1, "maximum": 1000 }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "max_age_ticks"],
+      "properties": {
+        "kind": { "enum": ["sensor", "actuator", "power", "service"] },
+        "max_age_ticks": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "Available while valid and tick - last_sample_tick <= max_age_ticks." },
+        "description": { "type": "string", "maxLength": 200 },
+        "config": {
+          "type": "object",
+          "maxProperties": 16,
+          "propertyNames": { "$ref": "#/$defs/identifier" },
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "integer" },
+              { "type": "boolean" },
+              { "type": "string", "maxLength": 128 }
+            ]
+          }
+        }
+      }
+    },
+    "capability": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [{ "required": ["all_of"] }, { "required": ["any_of"] }],
+      "properties": {
+        "all_of": { "$ref": "#/$defs/dependencyList", "description": "Every listed node must be available." },
+        "any_of": { "$ref": "#/$defs/dependencyList", "description": "At least one listed node must be available." },
+        "description": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "dependencyList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/identifier" }
+    }
+  }
+}

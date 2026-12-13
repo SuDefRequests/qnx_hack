@@ -1,0 +1,23 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+backend/.venv/
+.pytest_cache/
+
+# Runtime data (recorded traces, database) and build outputs
+data/*
+!data/runs/
+data/runs/*
+!data/runs/.gitkeep
+compiler/generated/
+build/
+
+# OS / editor
+.DS_Store
+.idea/

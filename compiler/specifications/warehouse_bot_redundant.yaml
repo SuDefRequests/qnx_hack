@@ -1,0 +1,33 @@
+# Second machine: localization may come from LiDAR OR camera (any_of), plus
+# a gripper-based manipulation capability. Same DSL, different policy.
+schema_version: 1
+machine: warehouse_bot_redundant
+step_ms: 20
+
+components:
+  lidar:   {kind: sensor,   max_age_ticks: 5}
+  camera:  {kind: sensor,   max_age_ticks: 4, config: {fps: 30}}
+  imu:     {kind: sensor,   max_age_ticks: 3}
+  motor:   {kind: actuator, max_age_ticks: 5}
+  gripper: {kind: actuator, max_age_ticks: 8}
+  battery: {kind: power,    max_age_ticks: 10}
+  planner: {kind: service,  max_age_ticks: 2}
+
+capabilities:
+  obstacle_detection:
+    any_of: [lidar, camera]
+  localization:
+    all_of: [imu]
+    any_of: [lidar, camera]
+  locomotion:
+    all_of: [motor, battery]
+  manipulation:
+    all_of: [gripper, battery]
+  navigation:
+    all_of: [localization, locomotion, obstacle_detection, planner]
+
+control:
+  requires: navigation
+  max_speed_mm_s: 600
+  fallback: zero_velocity_target
+  ipc_timeout_ms: 20

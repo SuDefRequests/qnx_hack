@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalJson, compileMachine } from "./compile";
+import { canonicalJson, compileMachine, sha256Fallback, sha256Hex } from "./compile";
 import { DEFAULT_SPEC_YAML } from "./spec";
 import { replayRun, simulateRun } from "./sim";
 
@@ -126,5 +126,123 @@ describe("policy and fault semantics", () => {
     const a = base.states.find((s) => s.tick === tick)!;
     const b = fork.states.find((s) => s.tick === tick)!;
     expect(b.xMm).toBeGreaterThan(a.xMm);
+  });
+});
+
+const REDUNDANT_YAML = `schema_version: 1
+machine: redundant_bot
+step_ms: 20
+components:
+  lidar:   {kind: sensor,   max_age_ticks: 5, description: "2D safety LiDAR"}
+  camera:  {kind: sensor,   max_age_ticks: 4, config: {fps: 30, source: cam.front}}
+  imu:     {kind: sensor,   max_age_ticks: 3}
+  motor:   {kind: actuator, max_age_ticks: 5}
+  battery: {kind: power,    max_age_ticks: 10}
+  planner: {kind: service,  max_age_ticks: 2}
+capabilities:
+  obstacle_detection:
+    any_of: [lidar, camera]
+  locomotion:
+    all_of: [motor, battery]
+  navigation:
+    all_of: [obstacle_detection, imu, locomotion, planner]
+control:
+  requires: navigation
+  max_speed_mm_s: 600
+  fallback: zero_velocity_target
+  ipc_timeout_ms: 20
+`;
+
+describe("machine DSL for arbitrary workspaces", () => {
+  it("accepts description and config fields and capabilities that only use any_of", async () => {
+    const result = await compileMachine(REDUNDANT_YAML);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.ok).toBe(true);
+    const header = result.artifacts["capabilities.hpp"];
+    // no empty expressions, and every node is prefixed so names cannot clash with C macros
+    expect(header).not.toMatch(/= ;/);
+    expect(header).toContain("ok[NODE_OBSTACLE_DETECTION] = (ok[NODE_CAMERA] || ok[NODE_LIDAR]);");
+    expect(result.graph?.nodes.find((n) => n.id === "obstacle_detection")?.rule).toBe(
+      "obstacle_detection := any_of(camera, lidar)",
+    );
+  });
+
+  it("hashes the canonical specification: key order, comments and CRLF do not change it, content does", async () => {
+    const base = await compileMachine(REDUNDANT_YAML);
+    const crlf = await compileMachine(REDUNDANT_YAML.replace(/\n/g, "\r\n"));
+    const commented = await compileMachine(`# a comment\n${REDUNDANT_YAML}`);
+    const reordered = await compileMachine(REDUNDANT_YAML.replace("all_of: [motor, battery]", "all_of: [battery, motor]"));
+    const changed = await compileMachine(REDUNDANT_YAML.replace("max_age_ticks: 3", "max_age_ticks: 4"));
+    expect(crlf.specHash).toBe(base.specHash);
+    expect(commented.specHash).toBe(base.specHash);
+    expect(reordered.specHash).toBe(base.specHash);
+    expect(changed.specHash).not.toBe(base.specHash);
+  });
+
+  it("refuses unsafe or ambiguous YAML", async () => {
+    const aliased = REDUNDANT_YAML.replace("imu:     {", "imu:     &x {").replace("motor:   {kind: actuator, max_age_ticks: 5}", "motor:   *x");
+    expect((await compileMachine(aliased)).ok).toBe(false);
+    expect((await compileMachine(REDUNDANT_YAML.replace("machine: redundant_bot", "machine: !!python/object/apply:os.getcwd []"))).ok).toBe(false);
+    expect((await compileMachine(REDUNDANT_YAML.replace("max_age_ticks: 5, description", "max_age_ticks: 5.0, description"))).ok).toBe(false);
+    expect((await compileMachine(REDUNDANT_YAML.replace("max_speed_mm_s: 600", "max_speed_mm_s: 450.5"))).ok).toBe(false);
+    expect((await compileMachine(REDUNDANT_YAML.replace("max_age_ticks: 3", "max_age_ticks: 0o10"))).ok).toBe(false);
+    expect((await compileMachine(REDUNDANT_YAML.replace("all_of: [motor, battery]", "all_of: [motor, motor]"))).ok).toBe(false);
+    expect((await compileMachine(REDUNDANT_YAML.replace("machine: redundant_bot", `machine: ${"a".repeat(33)}`))).ok).toBe(false);
+    expect((await compileMachine("")).ok).toBe(false);
+    expect((await compileMachine("x".repeat(70 * 1024))).diagnostics[0].message).toContain("64 KiB");
+  });
+
+  it("enforces the 32 + 32 graph limit but accepts exactly 32 + 32", async () => {
+    const comps = (n: number) => Array.from({ length: n }, (_, i) => `  c${String(i).padStart(2, "0")}: {kind: sensor, max_age_ticks: 4}`).join("\n");
+    const caps = (n: number) =>
+      Array.from({ length: n }, (_, i) => `  k${String(i).padStart(2, "0")}:\n    all_of: [c${String(i % 5).padStart(2, "0")}]`).join("\n");
+    const spec = (c: number, k: number) =>
+      `schema_version: 1\nmachine: big\nstep_ms: 20\ncomponents:\n${comps(c)}\ncapabilities:\n${caps(k)}\ncontrol:\n  requires: k00\n  max_speed_mm_s: 800\n  fallback: zero_velocity_target\n  ipc_timeout_ms: 20\n`;
+    const max = await compileMachine(spec(32, 32));
+    expect(max.ok).toBe(true);
+    expect(max.graph?.nodes).toHaveLength(64);
+    expect((await compileMachine(spec(33, 5))).ok).toBe(false);
+    expect((await compileMachine(spec(5, 33))).ok).toBe(false);
+  });
+
+  it("falls back to a correct SHA-256 when SubtleCrypto is unavailable", async () => {
+    const enc = (t: string) => new TextEncoder().encode(t);
+    expect(sha256Fallback(enc("abc"))).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    expect(sha256Fallback(enc(""))).toBe("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    const long = "x".repeat(1000);
+    expect(sha256Fallback(enc(long))).toBe(await sha256Hex(long));
+  });
+});
+
+describe("any_of causality", () => {
+  const run = async (faults: { node: string; kind: string; startTick: number; endTick: number }[]) => {
+    const { spec, graph } = await (async () => {
+      const r = await compileMachine(REDUNDANT_YAML);
+      return { spec: r.spec!, graph: r.graph! };
+    })();
+    return simulateRun({ runId: "t", label: "t", spec, graph, faults });
+  };
+
+  it("keeps the capability available while one any_of alternative remains", async () => {
+    const r = await run([{ node: "lidar", kind: "dropout", startTick: 200, endTick: 300 }]);
+    expect(r.metrics.firstRevocationTick).toBeNull();
+    expect(r.events.some((e) => e.type === "capability_revoked")).toBe(false);
+  });
+
+  it("blames only the prerequisites that blocked the rule", async () => {
+    const r = await run([
+      { node: "lidar", kind: "dropout", startTick: 200, endTick: 300 },
+      { node: "camera", kind: "dropout", startTick: 250, endTick: 280 },
+    ]);
+    const detection = r.events.find((e) => e.type === "capability_revoked" && e.node === "obstacle_detection")!;
+    const lidar = r.events.find((e) => e.type === "component_unavailable" && e.node === "lidar")!;
+    const camera = r.events.find((e) => e.type === "component_unavailable" && e.node === "camera")!;
+    expect(detection.parentEventIds.sort()).toEqual([lidar.eventId, camera.eventId].sort());
+    expect(String(detection.payload.rule)).toContain("any_of(camera, lidar)");
+
+    // an unrelated failed component is not named as a cause of a different capability
+    const imuRun = await run([{ node: "imu", kind: "stale", startTick: 200, endTick: 260 }]);
+    const nav = imuRun.events.find((e) => e.type === "capability_revoked" && e.node === "navigation")!;
+    expect(nav.payload.unavailable_prerequisites).toBe("imu");
   });
 });

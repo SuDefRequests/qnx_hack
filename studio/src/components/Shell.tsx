@@ -1,21 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Bell,
   Bot,
   Boxes,
   ChevronDown,
   CircleDot,
-  CircleHelp,
   Clock3,
   Code2,
   FlaskConical,
   LayoutDashboard,
+  OctagonX,
   Plus,
   Search,
+  Trash2,
 } from "lucide-react";
 import { useWorkspace } from "../app/WorkspaceProvider";
-import { WORKSPACE_META } from "../data/workspace";
+import { Button } from "./ui";
+import { Popover } from "./Popover";
+import { HelpMenu, NotificationsMenu, ProfileMenu } from "./TopbarMenus";
+import { WorkspaceModal } from "./WorkspaceModal";
 
 const NAV = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
@@ -33,41 +36,6 @@ function BrandMark() {
       <path d="M8.4 13.6h7.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       <circle cx="12" cy="5" r="1.7" fill="currentColor" />
     </svg>
-  );
-}
-
-function Popover({
-  open,
-  onClose,
-  children,
-  label,
-}: {
-  open: boolean;
-  onClose: () => void;
-  children: React.ReactNode;
-  label: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="topbar-pop" ref={ref} role="dialog" aria-label={label}>
-      {children}
-    </div>
   );
 }
 
@@ -158,11 +126,78 @@ function SearchViews() {
 }
 
 export function Shell() {
-  const { data } = useWorkspace();
+  const { data, client, hardware, hardwareAction, hardwareError, switchWorkspace, deleteWorkspace } = useWorkspace();
+  const [creating, setCreating] = useState(false);
+  const [wsBusy, setWsBusy] = useState<string | null>(null);
+  const [wsError, setWsError] = useState<string | null>(null);
+  const workspaceAction = async (id: string, action: () => Promise<void>) => {
+    setWsBusy(id);
+    setWsError(null);
+    try {
+      await action();
+    } catch (err) {
+      setWsError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setWsBusy(null);
+    }
+  };
   const location = useLocation();
   const current = NAV.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)));
   const runtime = data.runtime;
-  const [menu, setMenu] = useState<"bell" | "help" | "profile" | null>(null);
+  const liveQnx = runtime.connected && runtime.liveExecutionAvailable === true;
+  const sourceTitle =
+    client.mode !== "live"
+      ? "All data is computed by the in-browser deterministic engine; no host API or QNX guest is attached."
+      : liveQnx
+        ? "Host API connected and the QNX guest verified by HELLO. Each run is labelled LIVE_QNX or SIMULATED."
+        : "Host API connected. Runs execute in the labelled SIMULATED mode until a QNX guest with the current spec is verified.";
+  const [menu, setMenu] = useState<"bell" | "help" | "profile" | "robot" | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const navigate = useNavigate();
+
+  // Keyboard: "?" opens help, "g" then a letter jumps to a view. Ignored while typing or with modifiers.
+  useEffect(() => {
+    let armedUntil = 0;
+    const GO: Record<string, string> = { o: "/", m: "/machine", c: "/compiler", t: "/twin", d: "/debugger", e: "/experiments" };
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        setMenu((m) => (m === "help" ? null : "help"));
+        return;
+      }
+      if (Date.now() < armedUntil && GO[e.key.toLowerCase()]) {
+        e.preventDefault();
+        armedUntil = 0;
+        navigate(GO[e.key.toLowerCase()]);
+        return;
+      }
+      armedUntil = e.key === "g" ? Date.now() + 1200 : 0;
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate]);
+  const robotConnected = hardware?.connected === true;
+  const flags = hardware?.robot?.flagNames ?? {};
+  const estop = flags.estop === true;
+  const robotLabel = !robotConnected
+    ? "Robot offline"
+    : hardware.armed
+      ? "Robot armed"
+      : estop
+        ? "E-stop engaged"
+        : "Robot disarmed";
+  // Where the active workspace executes: the strongest verified target wins.
+  const environment = robotConnected
+    ? hardware.mode === "HARDWARE_EMULATED"
+      ? "Robot (bench)"
+      : "Physical robot"
+    : liveQnx
+      ? "Live QNX"
+      : "Simulation";
+  const robotNote = hardwareError ?? hardware?.lastError ?? hardware?.profileProblems[0] ?? null;
 
   return (
     <div className="app">
@@ -179,43 +214,76 @@ export function Shell() {
 
         <div className="topbar-right">
           <SearchViews />
-          <span className="top-chip top-chip-info" title="All data is computed by the local deterministic simulator; no QNX guest is attached.">
-            <FlaskConical size={12} aria-hidden="true" /> Simulated
+          <span className={`top-chip ${liveQnx ? "top-chip-ok" : "top-chip-info"}`} title={sourceTitle}>
+            <FlaskConical size={12} aria-hidden="true" /> {liveQnx ? "Live QNX" : client.mode === "live" ? "Host · simulated" : "Simulated"}
           </span>
           <span className={`top-chip ${runtime.connected ? "top-chip-ok" : "top-chip-danger"}`} title={runtime.lastError ?? "QNX runtime connected"}>
             <span className="top-chip-dot" aria-hidden="true" /> QNX {runtime.connected ? "online" : "offline"}
           </span>
-          <div className="topbar-menu-wrap">
-            <button className="icon-btn" type="button" title="Notifications" aria-label="Notifications" aria-expanded={menu === "bell"} onClick={() => setMenu(menu === "bell" ? null : "bell")}>
-              <Bell size={16} />
+          {client.mode === "live" && (
+            <div className="topbar-menu-wrap">
+              <button
+                type="button"
+                className={`top-chip top-chip-btn ${!robotConnected ? "" : hardware.armed || estop ? "top-chip-danger" : "top-chip-ok"}`}
+                title="Robot operator link"
+                aria-expanded={menu === "robot"}
+                onClick={() => setMenu(menu === "robot" ? null : "robot")}
+              >
+                <Bot size={12} aria-hidden="true" /> {robotLabel}
+                {hardware?.mode === "HARDWARE_EMULATED" ? " · bench" : ""}
+              </button>
+              <Popover open={menu === "robot"} onClose={() => setMenu(null)} label="Robot operator">
+                <div className="pop-title">Robot</div>
+                <ul className="pop-list">
+                  <li><span>Controller</span><span>{hardware?.configuredEndpoint ?? "not configured"}</span></li>
+                  {hardware?.controller && (
+                    <>
+                      <li><span>Build</span><span>{hardware.controller.platform} · {hardware.controller.buildId}</span></li>
+                      <li><span>I/O board</span><span>{hardware.controller.board} · {hardware.controller.firmware}</span></li>
+                    </>
+                  )}
+                  {hardware?.robot && (
+                    <>
+                      <li><span>MCU link</span><span>{hardware.robot.link === 1 ? "up" : "down"}</span></li>
+                      <li><span>E-stop</span><span>{estop ? "engaged" : "released"}</span></li>
+                      <li><span>Motor power</span><span>{flags.motor_power ? "present" : "absent"}</span></li>
+                      <li><span>Front distance</span><span>{hardware.robot.frontMm < 0 ? "clear" : `${hardware.robot.frontMm} mm`}</span></li>
+                      <li><span>Loop late (max)</span><span>{hardware.robot.jitterMaxUs} µs</span></li>
+                    </>
+                  )}
+                </ul>
+                {robotNote && <p className="pop-empty">{robotNote}</p>}
+                <div className="pop-actions">
+                  {!robotConnected ? (
+                    <Button size="sm" variant="primary" onClick={() => void hardwareAction("connect")}>Connect</Button>
+                  ) : (
+                    <>
+                      {hardware.armed ? (
+                        <Button size="sm" onClick={() => void hardwareAction("disarm")}>Disarm</Button>
+                      ) : (
+                        <Button size="sm" variant="primary" disabled={!hardware.configured} onClick={() => void hardwareAction("arm")}>Arm</Button>
+                      )}
+                      <Button size="sm" variant="ghost" disabled={hardware.runActive} onClick={() => void hardwareAction("disconnect")}>Disconnect</Button>
+                    </>
+                  )}
+                </div>
+                <p className="pop-empty">Arming enables the motors. The hardware e-stop always overrides software.</p>
+              </Popover>
+            </div>
+          )}
+          {robotConnected && (
+            <button
+              type="button"
+              className="top-stop"
+              title="Software stop: ends any run and disarms. The hardware e-stop is independent of this button."
+              onClick={() => void hardwareAction("stop")}
+            >
+              <OctagonX size={13} aria-hidden="true" /> Stop robot
             </button>
-            <Popover open={menu === "bell"} onClose={() => setMenu(null)} label="Notifications">
-              <div className="pop-title">Notifications</div>
-              <p className="pop-empty">Nothing new. Run events appear in the Time Debugger.</p>
-            </Popover>
-          </div>
-          <div className="topbar-menu-wrap">
-            <button className="icon-btn" type="button" title="Help and shortcuts" aria-label="Help and shortcuts" aria-expanded={menu === "help"} onClick={() => setMenu(menu === "help" ? null : "help")}>
-              <CircleHelp size={16} />
-            </button>
-            <Popover open={menu === "help"} onClose={() => setMenu(null)} label="Help and shortcuts">
-              <div className="pop-title">Shortcuts</div>
-              <ul className="pop-list">
-                <li><span>Search views</span><kbd>⌘K</kbd></li>
-                <li><span>Focus search</span><kbd>/</kbd></li>
-                <li><span>Close menu</span><kbd>Esc</kbd></li>
-              </ul>
-            </Popover>
-          </div>
-          <div className="topbar-menu-wrap">
-            <button className="avatar" type="button" title="Profile and session" aria-label="Profile and session" aria-expanded={menu === "profile"} onClick={() => setMenu(menu === "profile" ? null : "profile")}>
-              SN
-            </button>
-            <Popover open={menu === "profile"} onClose={() => setMenu(null)} label="Profile and session">
-              <div className="pop-title">Local session</div>
-              <p className="pop-empty">Studio runs entirely in this browser. No account or cloud service is connected.</p>
-            </Popover>
-          </div>
+          )}
+          <NotificationsMenu open={menu === "bell"} onToggle={() => setMenu(menu === "bell" ? null : "bell")} onClose={closeMenu} />
+          <HelpMenu open={menu === "help"} onToggle={() => setMenu(menu === "help" ? null : "help")} onClose={closeMenu} />
+          <ProfileMenu open={menu === "profile"} onToggle={() => setMenu(menu === "profile" ? null : "profile")} onClose={closeMenu} />
         </div>
       </header>
 
@@ -237,37 +305,84 @@ export function Shell() {
 
         <div className="sidebar-section">
           <div className="nav-group-title">Workspaces</div>
-          <div className="ws-item is-active">
-            <Boxes size={15} aria-hidden="true" />
-            <span className="ws-item-name">{WORKSPACE_META.name}</span>
-            <ChevronDown size={14} aria-hidden="true" />
+          {(data.workspaces.length ? data.workspaces : [{ id: data.workspace.id, name: data.workspace.name, machine: null, runs: data.runs.length }]).map((w) => {
+            const active = w.id === data.workspace.id;
+            return (
+              <div key={w.id} className={`ws-row ${active ? "is-active" : ""}`}>
+                <button
+                  type="button"
+                  className={`ws-item ${active ? "is-active" : ""}`}
+                  aria-current={active ? "true" : undefined}
+                  disabled={active || wsBusy !== null}
+                  title={active ? `${w.name} (active)` : `Switch to ${w.name}${w.machine ? ` · ${w.machine}` : ""} · ${w.runs} runs`}
+                  onClick={() => void workspaceAction(w.id, () => switchWorkspace(w.id))}
+                >
+                  <Boxes size={15} aria-hidden="true" />
+                  <span className="ws-item-name">{wsBusy === w.id ? "Switching…" : w.name}</span>
+                  {active && <ChevronDown size={14} aria-hidden="true" />}
+                </button>
+                {!active && client.mode === "live" && (
+                  <button
+                    type="button"
+                    className="ws-del"
+                    aria-label={`Delete workspace ${w.name}`}
+                    title="Delete (archive) this workspace. Its recorded traces are kept on disk."
+                    disabled={wsBusy !== null}
+                    onClick={() => {
+                      if (window.confirm(`Delete workspace "${w.name}"? It is hidden from Studio; its recorded traces stay on disk.`)) {
+                        void workspaceAction(w.id, () => deleteWorkspace(w.id));
+                      }
+                    }}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <div className="ws-item ws-sub" title="Where runs of this workspace execute right now">
+            <span className={`ws-dot ${environment === "Simulation" ? "" : "is-live"}`} aria-hidden="true" />
+            <span>{environment}</span>
           </div>
-          <div className="ws-item ws-sub">
-            <span className="ws-dot" aria-hidden="true" />
-            <span>Simulation</span>
-          </div>
-          <button className="ws-new" type="button" disabled title="Multiple workspaces are out of scope for the MVP.">
+          {wsError && <p className="ws-error" role="alert">{wsError}</p>}
+          <button
+            className="ws-new"
+            type="button"
+            disabled={client.mode !== "live"}
+            title={client.mode === "live" ? "Create a workspace from a robot template or your own YAML" : "Workspaces need the host API (VITE_AION_API)."}
+            onClick={() => setCreating(true)}
+          >
             <Plus size={14} aria-hidden="true" /> New Workspace
           </button>
+          {creating && <WorkspaceModal onClose={() => setCreating(false)} />}
         </div>
 
         <div className="sidebar-section">
           <div className="nav-group-title">Environment</div>
-          <div className="env-item">
+          <div className={`env-item ${robotConnected || liveQnx ? "is-muted" : ""}`}>
             <CircleDot size={13} aria-hidden="true" />
             <span>Simulation</span>
-            <span className="env-tag is-active">Active</span>
+            <span className={`env-tag ${robotConnected || liveQnx ? "" : "is-active"}`}>{robotConnected || liveQnx ? "Available" : "Active"}</span>
           </div>
-          <div className="env-item is-muted">
+          <div className={`env-item ${runtime.connected ? "" : "is-muted"}`}>
             <CircleDot size={13} aria-hidden="true" />
             <span>QNX target</span>
-            <span className="env-tag">Offline</span>
+            <span className={`env-tag ${liveQnx ? "is-active" : ""}`}>{runtime.connected ? "Online" : "Offline"}</span>
           </div>
+          {client.mode === "live" && (
+            <div className={`env-item ${robotConnected ? "" : "is-muted"}`}>
+              <CircleDot size={13} aria-hidden="true" />
+              <span>Robot</span>
+              <span className={`env-tag ${hardware?.armed ? "is-active" : ""}`}>
+                {!robotConnected ? "Offline" : hardware.armed ? "Armed" : "Connected"}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="sidebar-foot">
           <div className="sidebar-version">AION Studio 0.1.0 · spec {data.compile.specHash?.slice(0, 8) ?? "unresolved"}</div>
-          <div className="sidebar-current">{current?.label ?? "Studio"} · {WORKSPACE_META.environment}</div>
+          <div className="sidebar-current">{current?.label ?? "Studio"} · {environment}</div>
         </div>
       </aside>
 

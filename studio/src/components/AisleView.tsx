@@ -41,7 +41,7 @@ export function AisleView({
       className={`aisle ${compact ? "aisle-compact" : ""}`}
       viewBox={`0 0 ${width} ${compact ? 200 : 236}`}
       role="img"
-      aria-label={`Simulated warehouse aisle. Robot at ${Math.round(xMm)} millimetres of ${goalMm}. Speed ${Math.round(vMmS)} millimetres per second. LiDAR ${lidarOk ? "available" : "unavailable"}.`}
+      aria-label={`Simulated path. Robot at ${Math.round(xMm)} millimetres of ${goalMm}. Speed ${Math.round(vMmS)} millimetres per second. LiDAR ${lidarOk ? "available" : "unavailable"}.`}
     >
       <defs>
         <clipPath id={clipId}>
@@ -130,7 +130,7 @@ export function AisleView({
       {!compact && (
         <>
           <text x={aisleX + 8} y={16} className="aisle-label">
-            Aisle C-4
+            Path progress
           </text>
           <text x={aisleX + aisleW - 8} y={16} textAnchor="end" className="aisle-label">
             {Math.round(xMm)} / {goalMm} mm
