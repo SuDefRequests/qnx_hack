@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from "lucide-react"
 import { useWorkspace } from "../app/WorkspaceProvider";
 import { AisleView } from "../components/AisleView";
 import { Badge, PageHeader, Panel, Segmented, StatusDot, KeyValue } from "../components/ui";
-import type { MachineRun } from "../engine/spec";
+import type { MachineRun } from "@aion/engine";
 import {
   componentHealth,
   eventsUpTo,

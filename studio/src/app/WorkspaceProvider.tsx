@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { WorkspaceData } from "../data/workspace";
-import type { CompileResult } from "../engine/spec";
+import type { CompileResult } from "@aion/engine";
 import { createAionClient } from "../api/client";
 import type { AionClient } from "../api/client";
 

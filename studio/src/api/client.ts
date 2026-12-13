@@ -1,5 +1,4 @@
-import { compileMachine } from "../engine/compile";
-import { replayRun, simulateRun } from "../engine/sim";
+import { compileMachine, forkOptions, indexEvents, replayRun, simulateRun } from "@aion/engine";
 import type {
   CompileResult,
   FaultWindow,
@@ -9,7 +8,7 @@ import type {
   ReplayReport,
   RuntimeStatus,
   TraceEvent,
-} from "../engine/spec";
+} from "@aion/engine";
 import type { WorkspaceData } from "../data/workspace";
 
 /* ============================================================
@@ -158,20 +157,15 @@ export function createMockClient(workspace: WorkspaceData): AionClient {
     async injectFault(runId, fault) {
       const parent = runMap.get(runId);
       if (!parent) throw new ApiError(404, `unknown run ${runId}`);
-      const at = parent.states.find((s) => s.tick === fault.startTick) ?? parent.states[parent.states.length - 1];
       generated += 1;
-      const child = simulateRun({
-        runId: `${runId}-f${generated}`,
-        label: `${fault.node} ${fault.kind} ${fault.startTick}–${fault.endTick}`,
-        spec: currentSpec(),
-        graph: currentGraph(),
-        faults: [...parent.meta.faults.filter((f) => f.node !== fault.node), fault],
-        startTick: at.tick,
-        startXmm: at.xMm,
-        startVMmS: at.vMmS,
-        parentRunId: runId,
-        forkTick: at.tick,
-      });
+      const child = simulateRun(
+        forkOptions(parent, currentSpec(), currentGraph(), {
+          runId: `${runId}-f${generated}`,
+          label: `${fault.node} ${fault.kind} ${fault.startTick}–${fault.endTick}`,
+          forkTick: fault.startTick,
+          faults: [...parent.meta.faults.filter((f) => f.node !== fault.node), fault],
+        }),
+      );
       runMap.set(child.meta.runId, child);
       return { run_id: child.meta.runId, status: child.meta.status };
     },
@@ -201,21 +195,19 @@ export function createMockClient(workspace: WorkspaceData): AionClient {
     async fork(runId, forkTick, faults) {
       const parent = runMap.get(runId);
       if (!parent) throw new ApiError(404, `unknown run ${runId}`);
-      const checkpoint = [...parent.checkpoints].reverse().find((t) => t <= forkTick) ?? parent.inputs[0].tick;
-      const at = parent.states.find((s) => s.tick === checkpoint) ?? parent.states[0];
       generated += 1;
-      const child = simulateRun({
-        runId: `${runId}-f${generated}`,
-        label: `Fork at tick ${checkpoint}`,
-        spec: currentSpec(),
-        graph: currentGraph(),
-        faults,
-        startTick: checkpoint,
-        startXmm: at.xMm,
-        startVMmS: at.vMmS,
-        parentRunId: runId,
-        forkTick: checkpoint,
-      });
+      let options;
+      try {
+        options = forkOptions(parent, currentSpec(), currentGraph(), {
+          runId: `${runId}-f${generated}`,
+          label: `Fork at tick ${forkTick}`,
+          forkTick,
+          faults,
+        });
+      } catch (err) {
+        throw new ApiError(409, err instanceof Error ? err.message : String(err));
+      }
+      const child = simulateRun(options);
       runMap.set(child.meta.runId, child);
       return { run_id: child.meta.runId, status: child.meta.status };
     },
@@ -343,10 +335,7 @@ export function createLiveClient(baseUrl: string): AionClient {
       }>(`/runs/${encodeURIComponent(runId)}`);
       const events = detail.events ?? (await getEvents(runId));
       const states = detail.states ?? (await getStates(runId));
-      const eventsByTick = new Map<number, TraceEvent[]>();
-      for (const event of events) {
-        eventsByTick.set(event.tick, [...(eventsByTick.get(event.tick) ?? []), event]);
-      }
+      const eventsByTick = indexEvents(events);
       return {
         meta: detail.meta,
         metrics: detail.metrics,

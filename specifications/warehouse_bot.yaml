@@ -1,0 +1,24 @@
+schema_version: 1
+machine: warehouse_bot
+step_ms: 20
+
+components:
+  lidar:   {kind: sensor,   max_age_ticks: 5}
+  imu:     {kind: sensor,   max_age_ticks: 3}
+  motor:   {kind: actuator, max_age_ticks: 5}
+  battery: {kind: power,    max_age_ticks: 10}
+  planner: {kind: service,  max_age_ticks: 2}
+
+capabilities:
+  localization:
+    all_of: [lidar, imu]
+  locomotion:
+    all_of: [motor, battery]
+  navigation:
+    all_of: [localization, locomotion, planner]
+
+control:
+  requires: navigation
+  max_speed_mm_s: 800
+  fallback: zero_velocity_target
+  ipc_timeout_ms: 20

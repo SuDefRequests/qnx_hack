@@ -1,0 +1,26 @@
+{
+  "name": "@aion/engine",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "AION machine compiler, policy model, wire codec, simulator, trace, replay and fork",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "aionc": "./src/cli/aionc.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "aionc": "node src/cli/aionc.ts"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

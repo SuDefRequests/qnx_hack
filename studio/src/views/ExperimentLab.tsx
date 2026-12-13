@@ -12,8 +12,8 @@ import {
 import { FlaskConical, GitFork, Play } from "lucide-react";
 import { useWorkspace } from "../app/WorkspaceProvider";
 import { Badge, Chip, KeyValue, Metric, PageHeader, Panel, StatusDot } from "../components/ui";
-import { simulateRun } from "../engine/sim";
-import type { MachineRun } from "../engine/spec";
+import { forkOptions, simulateRun } from "@aion/engine";
+import type { MachineRun } from "@aion/engine";
 import { readThemeTokens } from "../lib/theme";
 import { formatMm, runStartTick, shortHash, stateAt } from "../lib/run";
 
@@ -119,22 +119,17 @@ export function ExperimentLab() {
       faults: [{ node: form.node, kind: form.kind, startTick: start, endTick: end }],
       startedAt: new Date().toISOString(),
     });
-    const checkpoint = [...faultRun.checkpoints].reverse().find((t) => t < start) ?? runStartTick(faultRun);
-    const cp = stateAt(faultRun, checkpoint);
     const shortEnd = Math.max(start + 10, Math.min(end, start + 30));
-    const forkRun = simulateRun({
-      runId: `E${n}-fork`,
-      label: `${form.node} repaired at ${shortEnd}`,
-      spec,
-      graph,
-      faults: [{ node: form.node, kind: form.kind, startTick: start, endTick: shortEnd }],
-      startTick: checkpoint,
-      startXmm: cp?.xMm ?? 0,
-      startVMmS: cp?.vMmS ?? 0,
-      parentRunId: faultRun.meta.runId,
-      forkTick: checkpoint,
-      startedAt: new Date().toISOString(),
-    });
+    // Fork from the last checkpoint strictly before the fault, with an earlier repair.
+    const forkRun = simulateRun(
+      forkOptions(faultRun, spec, graph, {
+        runId: `E${n}-fork`,
+        label: `${form.node} repaired at ${shortEnd}`,
+        forkTick: Math.max(runStartTick(faultRun), start - 1),
+        faults: [{ node: form.node, kind: form.kind, startTick: start, endTick: shortEnd }],
+        startedAt: new Date().toISOString(),
+      }),
+    );
     setRuns((prev) => [...prev, faultRun, forkRun]);
     setFaultedId(faultRun.meta.runId);
     setMitigatedId(forkRun.meta.runId);

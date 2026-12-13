@@ -1,4 +1,4 @@
-import type { MachineGraph } from "../engine/spec";
+import type { MachineGraph } from "@aion/engine";
 import type { NodeStatus } from "./CapabilityGraph";
 
 const W = 330;

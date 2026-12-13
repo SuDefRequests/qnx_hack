@@ -93,15 +93,26 @@ export interface MachineRunInputs {
   samples: Samples;
 }
 
+export type TransportStatus = "OK" | "TIMEOUT" | "MALFORMED" | "DISCONNECTED" | "GUEST_ERROR";
+
 export interface MachineRunOutputs {
   tick: number;
   requestId: number;
-  availableMask: string;
+  /** Decimal uint64 returned by the policy; null when no valid reply arrived. */
+  availableMask: string | null;
+  /** Command applied to the plant. Always 0 unless transportStatus is OK. */
   targetMmS: number;
-  reason: 0 | 1;
-  evalNs: number;
-  ipcNs: number;
-  transportStatus: "OK" | "TIMEOUT" | "MALFORMED" | "DISCONNECTED";
+  /** 0 OK, 1 CAPABILITY_UNAVAILABLE; null when no valid reply arrived. */
+  reason: 0 | 1 | null;
+  /** Policy evaluation time measured where the policy ran (guest or host). */
+  evalNs: number | null;
+  /** Native IPC round trip measured by the guest bridge; null when not measured. */
+  ipcNs: number | null;
+  transportStatus: TransportStatus;
+  /** Guest ERR code or host-side validation code when transportStatus is not OK. */
+  errorCode?: string;
+  /** Host shadow evaluator agrees with the returned mask; null when not checked. */
+  shadowMatch?: boolean | null;
 }
 
 export interface MachineRunState {
@@ -134,7 +145,9 @@ export interface TraceEvent {
     | "goal_reached"
     | "run_ended"
     | "fault_injected"
-    | "fault_cleared";
+    | "fault_cleared"
+    | "policy_violation"
+    | "shadow_mismatch";
   node: string;
   parentEventIds: number[];
   payload: Record<string, string | number | boolean | null>;
@@ -157,6 +170,10 @@ export interface RunMeta {
   stepMs: number;
   seed: number;
   initialXmm: number;
+  /** Plant speed before the first recorded step (non-zero for forks). */
+  initialVMmS: number;
+  /** Command in force before the first recorded step (non-zero for forks). */
+  initialTargetMmS: number;
   goalMm: number;
   maxTicks: number;
   faults: FaultWindow[];
@@ -177,16 +194,22 @@ export interface RunMetrics {
   detectionDelayMs: number | null;
   stopDurationMs: number | null;
   maxSpeedMmS: number;
+  /** Replies whose command contradicted their own mask; zeroed by the host. */
   policyViolations: number;
   transportErrors: number;
-  p50EvalUs: number;
-  p95EvalUs: number;
-  p99EvalUs: number;
-  maxEvalUs: number;
-  p50IpcUs: number;
-  p95IpcUs: number;
-  p99IpcUs: number;
-  maxIpcUs: number;
+  /** Ticks where the returned mask differs from the host shadow evaluator. */
+  shadowMismatches: number;
+  /** Where evalNs was measured: "guest" (QNX supervisor) or "host" (local evaluator). */
+  evalSource: "guest" | "host";
+  p50EvalUs: number | null;
+  p95EvalUs: number | null;
+  p99EvalUs: number | null;
+  maxEvalUs: number | null;
+  /** Null when no native IPC round trip was measured (no QNX guest). */
+  p50IpcUs: number | null;
+  p95IpcUs: number | null;
+  p99IpcUs: number | null;
+  maxIpcUs: number | null;
   samples: number;
 }
 
@@ -216,6 +239,12 @@ export interface ReplayReport {
   mismatches: number;
   firstMismatchTick: number | null;
   note: string;
+  /** Up to 50 mismatching ticks, for inspection. */
+  mismatchTicks?: number[];
+  /** Policy backend the inputs were resent to. */
+  mode?: "LIVE_QNX" | "SIMULATED";
+  buildId?: string;
+  transportErrors?: number;
 }
 
 export const DEFAULT_SPEC_YAML = `schema_version: 1

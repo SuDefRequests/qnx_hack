@@ -1,4 +1,4 @@
-import type { EvalResult, MachineGraph, MachineSpec, Samples } from "./spec";
+import type { EvalResult, MachineGraph, MachineSpec, Samples } from "./spec.ts";
 
 /**
  * Evaluates one request snapshot exactly like the generated C++ policy:

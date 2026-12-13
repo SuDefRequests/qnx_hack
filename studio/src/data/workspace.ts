@@ -1,9 +1,5 @@
-import { compileMachine } from "../engine/compile";
-import { replayRun } from "../engine/sim";
-import type { ReplayReport } from "../engine/sim";
-import { simulateRun } from "../engine/sim";
-import { DEFAULT_SPEC_YAML } from "../engine/spec";
-import type { CompileResult, MachineRun, RuntimeStatus } from "../engine/spec";
+import { DEFAULT_SPEC_YAML, compileMachine, forkOptions, replayRun, simulateRun } from "@aion/engine";
+import type { CompileResult, MachineRun, ReplayReport, RuntimeStatus } from "@aion/engine";
 
 export interface WorkspaceData {
   specYaml: string;
@@ -61,20 +57,17 @@ export async function loadWorkspace(): Promise<WorkspaceData> {
     startedAt: "2026-12-13T00:21:00.000Z",
   });
 
-  const checkpoint = faulty.states.find((s) => s.tick === 150) ?? faulty.states[0];
-  const fork = simulateRun({
-    runId: "7842-f1",
-    label: "Fork: earlier LiDAR repair",
-    spec,
-    graph,
-    faults: [{ node: "lidar", kind: "dropout", startTick: 200, endTick: 230 }],
-    startTick: checkpoint.tick,
-    startXmm: checkpoint.xMm,
-    startVMmS: checkpoint.vMmS,
-    parentRunId: faulty.meta.runId,
-    forkTick: checkpoint.tick,
-    startedAt: "2026-12-13T00:24:00.000Z",
-  });
+  // Counterfactual: resume the LiDAR run from its tick-150 checkpoint with
+  // the sensor repaired at tick 230 instead of 300.
+  const fork = simulateRun(
+    forkOptions(faulty, spec, graph, {
+      runId: "7842-f1",
+      label: "Fork: earlier LiDAR repair",
+      forkTick: 150,
+      faults: [{ node: "lidar", kind: "dropout", startTick: 200, endTick: 230 }],
+      startedAt: "2026-12-13T00:24:00.000Z",
+    }),
+  );
 
   const replay = replayRun(spec, graph, faulty);
 

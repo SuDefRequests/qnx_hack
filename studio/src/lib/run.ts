@@ -1,4 +1,4 @@
-import type { MachineGraph, MachineRun, MachineRunOutputs, MachineRunState } from "../engine/spec";
+import type { MachineGraph, MachineRun, MachineRunOutputs, MachineRunState } from "@aion/engine";
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -25,12 +25,14 @@ export function formatSpeed(value: number): string {
   return `${Math.round(value)} mm/s`;
 }
 
-export function formatMask(mask: string, bits: number): string {
-  return BigInt(mask).toString(2).padStart(bits, "0");
+/** Binary mask, or "unknown" when the policy returned no valid reply for the tick. */
+export function formatMask(mask: string | null, bits: number): string {
+  return mask === null ? "unknown" : BigInt(mask).toString(2).padStart(bits, "0");
 }
 
-export function bitAt(mask: string, index: number): boolean {
-  return ((BigInt(mask) >> BigInt(index)) & 1n) === 1n;
+/** A node with no valid policy reply is treated as unavailable (zero command applied). */
+export function bitAt(mask: string | null, index: number): boolean {
+  return mask !== null && ((BigInt(mask) >> BigInt(index)) & 1n) === 1n;
 }
 
 export function runStartTick(run: MachineRun): number {

@@ -21,7 +21,7 @@ import type { NodeStatus } from "../components/CapabilityGraph";
 import { RobotRender } from "../components/RobotRender";
 import { Chip, DataTable, PageHeader, Panel } from "../components/ui";
 import type { Column, ChipTone } from "../components/ui";
-import type { MachineRun } from "../engine/spec";
+import type { MachineRun } from "@aion/engine";
 import {
   componentHealth,
   formatMm,

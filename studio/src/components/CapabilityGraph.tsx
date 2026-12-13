@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Controls, Handle, MiniMap, Position, ReactFlow } from "@xyflow/react";
 import type { Edge, Node, NodeProps } from "@xyflow/react";
-import type { MachineGraph } from "../engine/spec";
+import type { MachineGraph } from "@aion/engine";
 
 export type NodeStatus = "ok" | "warn" | "bad" | "neutral";
 

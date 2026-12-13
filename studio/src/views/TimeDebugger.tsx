@@ -20,7 +20,7 @@ import {
   Segmented,
   StatusDot,
 } from "../components/ui";
-import type { MachineRun, TraceEvent } from "../engine/spec";
+import type { MachineRun, TraceEvent } from "@aion/engine";
 import {
   causalChain,
   findLatestEventOfType,

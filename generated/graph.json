@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "spec_hash": "62c9be7f2f51f12f4c3e22790d85c17a14a43dfa2d9ce8ff28c270e1352fce6a",
+  "nodes": [
+    {
+      "id": "battery",
+      "label": "battery",
+      "kind": "component",
+      "index": 0,
+      "componentKind": "power",
+      "maxAgeTicks": 10
+    },
+    {
+      "id": "imu",
+      "label": "imu",
+      "kind": "component",
+      "index": 1,
+      "componentKind": "sensor",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "lidar",
+      "label": "lidar",
+      "kind": "component",
+      "index": 2,
+      "componentKind": "sensor",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "motor",
+      "label": "motor",
+      "kind": "component",
+      "index": 3,
+      "componentKind": "actuator",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "planner",
+      "label": "planner",
+      "kind": "component",
+      "index": 4,
+      "componentKind": "service",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "localization",
+      "label": "localization",
+      "kind": "capability",
+      "index": 5
+    },
+    {
+      "id": "locomotion",
+      "label": "locomotion",
+      "kind": "capability",
+      "index": 6
+    },
+    {
+      "id": "navigation",
+      "label": "navigation",
+      "kind": "capability",
+      "index": 7
+    }
+  ],
+  "edges": [
+    {
+      "id": "imu->localization:all_of",
+      "source": "imu",
+      "target": "localization",
+      "relation": "all_of"
+    },
+    {
+      "id": "lidar->localization:all_of",
+      "source": "lidar",
+      "target": "localization",
+      "relation": "all_of"
+    },
+    {
+      "id": "battery->locomotion:all_of",
+      "source": "battery",
+      "target": "locomotion",
+      "relation": "all_of"
+    },
+    {
+      "id": "motor->locomotion:all_of",
+      "source": "motor",
+      "target": "locomotion",
+      "relation": "all_of"
+    },
+    {
+      "id": "localization->navigation:all_of",
+      "source": "localization",
+      "target": "navigation",
+      "relation": "all_of"
+    },
+    {
+      "id": "locomotion->navigation:all_of",
+      "source": "locomotion",
+      "target": "navigation",
+      "relation": "all_of"
+    },
+    {
+      "id": "planner->navigation:all_of",
+      "source": "planner",
+      "target": "navigation",
+      "relation": "all_of"
+    }
+  ],
+  "limits": {
+    "max_components": 32,
+    "max_capabilities": 32,
+    "max_nodes": 64,
+    "max_speed_mm_s": 800,
+    "ipc_timeout_ms": 20
+  }
+}

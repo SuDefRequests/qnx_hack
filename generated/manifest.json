@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "compiler": "aion-compiler 0.2.0",
+  "spec_hash": "62c9be7f2f51f12f4c3e22790d85c17a14a43dfa2d9ce8ff28c270e1352fce6a",
+  "machine": "warehouse_bot",
+  "artifacts": {
+    "capabilities.hpp": "bd389767ba49bef08d40541bbbe143595b3d93bacfa5380efc8a64165089b832",
+    "graph.json": "0bf808981397a03d117eecb43f13d49066416ee7109fc99f35806b17f725493b",
+    "generated_tests.cpp": "aca5dbef81ad0cfcca78376d7956f4fade5a6417de2597a0470e9bd8c4be1a91"
+  }
+}
