@@ -1,0 +1,246 @@
+/* ============================================================
+   AION Studio design tokens
+   Source of truth: DESIGN_new.md
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* Palette */
+  --bg: #f3f4f8;
+  --sidebar: #eceef4;
+  --panel: #fbfbfd;
+  --raised: #f0f2f7;
+  --line: #e1e4ec;
+  --line-strong: #cdd2de;
+  --control-border: #828c9f;
+  --text: #1c2438;
+  --text-2: #4f5a70;
+  --text-3: #667085;
+
+  --accent: #2f56a6;
+  --accent-hover: #274a90;
+  --accent-soft: #e3e9f6;
+  --accent-contrast: #ffffff;
+
+  --success: #23714f;
+  --success-soft: #e2f1e9;
+  --success-line: #bcdccc;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --warning: #8f5b0a;
+  --warning-soft: #fbeed6;
+  --danger: #b3363b;
+  --danger-soft: #fae5e5;
+  --info: #2f56a6;
+  --info-soft: #e3e9f6;
+
+  /* Surfaces */
+  --surface-sunken: #f3f4f8;
+  --surface-hover: #eff1f6;
+  --surface-hover-strong: rgb(255 255 255 / 60%);
+  --surface-selected: #e3e9f6;
+  --accent-line: #c3d0e8;
+  --warning-line: #ecd9b0;
+  --danger-line: #ecc7c7;
+  --hero-mid: #f6f8fc;
+  --hero-end: #eef3fa;
+  --track-bg: #edf0f6;
+  --track-ok: #b9e0d2;
+  --track-warn: #f0d9a8;
+  --track-bad: #efc4c4;
+  --overlay: rgb(28 36 56 / 30%);
+  --white: #ffffff;
+
+  /* Typography */
+  --font-display: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+  --font-ui: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --fs-page: 36px;
+  --fs-panel: 18px;
+  --fs-metric: 28px;
+  --fs-section: 15px;
+  --fs-body: 13.5px;
+  --fs-sm: 12.5px;
+  --fs-xs: 12px;
+
+  --lh-tight: 1.15;
+  --lh-snug: 1.35;
+  --lh-body: 1.5;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-panel: 0 1px 2px rgb(28 36 56 / 5%);
+  --shadow-pop: 0 12px 32px rgb(28 36 56 / 14%), 0 2px 8px rgb(28 36 56 / 8%);
+
+  /* Layout */
+  --topbar-h: 60px;
+  --sidebar-w: 232px;
+  --content-pad: 32px;
+  --gutter: 16px;
+
+  /* Graph (light) */
+  --graph-bg: #fbfbfd;
+  --graph-node: #ffffff;
+  --graph-node-cap: #eef2fa;
+  --graph-border: #cdd2de;
+  --graph-border-cap: #b9c6e2;
+  --graph-edge: #cdd2de;
+  --graph-edge-strong: #9fb0cf;
+  --graph-edge-bad: #b3363b;
+  --graph-text: #1c2438;
+  --graph-meta: #667085;
+
+  /* Aisle (light) */
+  --aisle-floor: #f7f8fc;
+  --aisle-floor-line: #dfe3ec;
+  --aisle-shelf: #e9edf5;
+  --aisle-shelf-line: #d4dae6;
+  --aisle-slat: #dde2ec;
+  --aisle-grid: #eceff5;
+  --aisle-center: #cfd9ee;
+  --aisle-goal: #2f56a6;
+  --aisle-trail: #2f56a6;
+  --aisle-lidar: rgb(47 86 166 / 8%);
+  --aisle-lidar-line: rgb(47 86 166 / 18%);
+  --aisle-robot: #2f56a6;
+  --aisle-robot-fill: #eef2fb;
+  --aisle-wheel: #4f5a70;
+  --aisle-label: #667085;
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #d5e0f5;
+  color: #12203c;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d3d8e3;
+  border: 2px solid var(--bg);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #bcc3d1;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+code,
+pre,
+kbd,
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
