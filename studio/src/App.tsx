@@ -1,8 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Shell } from "./components/Shell";
 import { WorkspaceProvider } from "./app/WorkspaceProvider";
+import { AuthProvider } from "./auth/AuthProvider";
+import { useAuth } from "./auth/context";
+import { AuthPage } from "./views/AuthPage";
 import { loadWorkspace } from "./data/workspace";
 import type { WorkspaceData } from "./data/workspace";
 
@@ -59,7 +62,8 @@ function page(element: ReactNode) {
   return <Suspense fallback={<RouteFallback />}>{element}</Suspense>;
 }
 
-export default function App() {
+/** The studio itself: only mounted for a signed-in user, so nothing is requested from the host before sign-in. */
+function Studio() {
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,24 +81,56 @@ export default function App() {
     };
   }, []);
 
+  // After a workspace switch, create or spec save the whole workspace is re-read
+  // from the host; the provider remounts so every view starts from the new data.
+  const reload = useCallback(async () => {
+    setData(await loadWorkspace());
+  }, []);
+
   if (error) return <FatalError message={error} />;
   if (!data) return <BootScreen />;
 
   return (
-    <WorkspaceProvider data={data}>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Shell />}>
-            <Route index element={page(<Overview />)} />
-            <Route path="machine" element={page(<MachineBuilder />)} />
-            <Route path="compiler" element={page(<Compiler />)} />
-            <Route path="twin" element={page(<DigitalTwin />)} />
-            <Route path="debugger" element={page(<TimeDebugger />)} />
-            <Route path="experiments" element={page(<ExperimentLab />)} />
-            <Route path="*" element={page(<Overview />)} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+    <WorkspaceProvider key={`${data.workspace.id}:${data.loadedAt}`} data={data} onReload={reload}>
+      <Routes>
+        <Route element={<Shell />}>
+          <Route index element={page(<Overview />)} />
+          <Route path="machine" element={page(<MachineBuilder />)} />
+          <Route path="compiler" element={page(<Compiler />)} />
+          <Route path="twin" element={page(<DigitalTwin />)} />
+          <Route path="debugger" element={page(<TimeDebugger />)} />
+          <Route path="experiments" element={page(<ExperimentLab />)} />
+          <Route path="login" element={<Navigate to="/" replace />} />
+          <Route path="signup" element={<Navigate to="/" replace />} />
+          <Route path="*" element={page(<Overview />)} />
+        </Route>
+      </Routes>
     </WorkspaceProvider>
+  );
+}
+
+function Gate() {
+  const { status } = useAuth();
+  const location = useLocation();
+  if (status === "loading") return <BootScreen />;
+  if (status === "authenticated") return <Studio />;
+  const here = location.pathname + location.search;
+  const next = here === "/" || here.startsWith("/login") || here.startsWith("/signup") ? "" : `?next=${encodeURIComponent(here)}`;
+  return (
+    <Routes>
+      <Route path="login" element={<AuthPage mode="login" />} />
+      <Route path="signup" element={<AuthPage mode="signup" />} />
+      <Route path="*" element={<Navigate to={`/login${next}`} replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Gate />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

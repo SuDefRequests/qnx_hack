@@ -13,6 +13,7 @@ import {
   nodeAvailable,
   outputAt,
   runStartTick,
+  shortRunId,
   stateAt,
 } from "../lib/run";
 
@@ -37,6 +38,7 @@ function lastTick(run: MachineRun): number {
 
 export function DigitalTwin() {
   const { data, compile } = useWorkspace();
+  const requires = compile.spec?.control.requires ?? data.compile.spec?.control.requires ?? "navigation";
   const graph = compile.graph ?? data.compile.graph!;
   const [runId, setRunId] = useState(data.faulty.meta.runId);
   const run = data.runs.find((r) => r.meta.runId === runId) ?? data.faulty;
@@ -82,7 +84,9 @@ export function DigitalTwin() {
     return { id, maxAge: node.maxAgeTicks ?? 0, kind: node.componentKind, ...h };
   });
   const capabilities = graph.nodes.filter((n) => n.kind === "capability");
-  const lidar = components.find((c) => c.id === "lidar");
+  // Sensor cone: lit while any declared sensor is fresh (the LiDAR on the warehouse robot).
+  const sensors = components.filter((c) => c.kind === "sensor");
+  const sensorsOk = sensors.some((c) => c.available);
   const recentEvents = eventsUpTo(run, tick).slice(-9).reverse();
   const transitions = eventsUpTo(run, tick)
     .filter((e) => e.type === "capability_revoked" || e.type === "capability_restored")
@@ -93,7 +97,7 @@ export function DigitalTwin() {
     <>
       <PageHeader
         title="Digital Twin"
-        description="Drive the simulated warehouse robot through a recorded run. The plant is deterministic; every readout comes from the run's recorded states."
+        description="Drive the robot through a recorded run. The plant is deterministic; every readout comes from the run's recorded states."
         actions={<Badge tone="info">Simulated plant · recorded run</Badge>}
       />
 
@@ -101,7 +105,7 @@ export function DigitalTwin() {
         <select className="select twin-run-select" value={runId} onChange={(e) => setRunId(e.target.value)} aria-label="Select run">
           {data.runs.map((r) => (
             <option key={r.meta.runId} value={r.meta.runId}>
-              #{r.meta.runId} · {r.meta.label}
+              #{shortRunId(r.meta.runId)} · {r.meta.label}
             </option>
           ))}
         </select>
@@ -150,8 +154,8 @@ export function DigitalTwin() {
       <div className="twin-grid">
         <Panel
           className="twin-stage"
-          title="Warehouse A · Aisle C-4"
-          meta={`run #${run.meta.runId} · ${run.meta.label} · 20 ms logical steps`}
+          title={`${data.workspace.name} · ${compile.spec?.machine ?? data.compile.spec?.machine ?? "robot"}`}
+          meta={`run #${shortRunId(run.meta.runId)} · ${run.meta.label} · ${run.meta.stepMs} ms logical steps`}
           actions={<StatusDot tone={output?.reason === 1 ? "bad" : "ok"} label={output?.reason === 1 ? "Navigation revoked" : "Navigating"} />}
           flush
         >
@@ -159,7 +163,7 @@ export function DigitalTwin() {
             xMm={state?.xMm ?? 0}
             goalMm={run.meta.goalMm}
             vMmS={state?.vMmS ?? 0}
-            lidarOk={lidar?.available ?? false}
+            lidarOk={sensorsOk}
             trail={trail}
           />
           <div className="twin-readouts">
@@ -179,13 +183,13 @@ export function DigitalTwin() {
                 <StatusDot tone="ok" label="Online" />
               </div>
               <div className="twin-state-row">
-                <span className="ro-label">Navigation</span>
-                <StatusDot tone={nodeAvailable(run, graph, tick, "navigation") ? "ok" : "bad"} label={nodeAvailable(run, graph, tick, "navigation") ? "Available" : "Revoked"} />
+                <span className="ro-label">{requires}</span>
+                <StatusDot tone={nodeAvailable(run, graph, tick, requires) ? "ok" : "bad"} label={nodeAvailable(run, graph, tick, requires) ? "Available" : "Revoked"} />
               </div>
               <div className="twin-state-row">
                 <span className="ro-label">Mission</span>
                 <span className="twin-mission">
-                  Aisle transport · {formatMm(state?.xMm ?? 0)} of {formatMm(run.meta.goalMm)}
+                  {run.meta.label} · {formatMm(state?.xMm ?? 0)} of {formatMm(run.meta.goalMm)}
                 </span>
               </div>
               <div className="twin-state-row">

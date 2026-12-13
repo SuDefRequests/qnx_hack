@@ -1,4 +1,6 @@
 import { useState } from "react";
+import type { RobotTemplate } from "../api/client";
+import { QuickEditor } from "../components/QuickEditor";
 import {
   Activity,
   AlertTriangle,
@@ -10,6 +12,7 @@ import {
   Network,
   RefreshCw,
   RotateCcw,
+  Save,
   TriangleAlert,
 } from "lucide-react";
 import { useWorkspace } from "../app/WorkspaceProvider";
@@ -31,19 +34,53 @@ import {
   componentHealth,
   formatTick,
   nodeAvailable,
+  runMatchesGraph,
   shortHash,
+  shortRunId,
 } from "../lib/run";
 
 type TabId = "graph" | "definition";
 type PropTab = "properties" | "interfaces" | "runtime";
 
 export function MachineBuilder() {
-  const { data, yaml, setYaml, compile, compiling, compileMs, validate, resetYaml } = useWorkspace();
+  const { data, client, yaml, setYaml, compile, compiling, compileMs, validate, resetYaml, saveSpec } = useWorkspace();
+  const [templates, setTemplates] = useState<RobotTemplate[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+
+  const loadTemplates = () => {
+    if (templates !== null || client.mode !== "live") return;
+    client
+      .listTemplates()
+      .then(setTemplates)
+      .catch((err: unknown) => setNotice({ tone: "bad", text: err instanceof Error ? err.message : String(err) }));
+  };
+  const applyTemplate = (id: string) => {
+    const t = templates?.find((x) => x.id === id);
+    if (!t) return;
+    if (yaml !== data.specYaml && !window.confirm(`Replace the unsaved definition with the "${t.name}" template?`)) return;
+    setYaml(t.yaml);
+    setNotice({ tone: "ok", text: `Loaded the ${t.name} template into the editor. Validate & compile, then Save to make it this workspace's specification.` });
+  };
+  const save = async () => {
+    setSaving(true);
+    setNotice(null);
+    try {
+      await saveSpec(); // stores a new version of this workspace's spec, compiles it and reloads every view
+    } catch (err) {
+      setNotice({ tone: "bad", text: `Not saved: ${err instanceof Error ? err.message : String(err)}` });
+      setSaving(false);
+    }
+  };
   const [tab, setTab] = useState<TabId>("graph");
   const [propTab, setPropTab] = useState<PropTab>("properties");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const graph = compile.graph;
-  const spec = compile.spec;
+  // A failed validation must not blank the canvas: keep showing the last good model, labelled as such.
+  const showingFallback = !(compile.graph && compile.spec);
+  const shown = showingFallback ? data.compile : compile;
+  const graph = shown.graph;
+  const spec = shown.spec;
+  const runsMatch = !!graph && runMatchesGraph(data.faulty, graph);
   const focusTick = data.faulty.metrics.firstRevocationTick ?? 0;
 
   const defaultSelection = spec?.control.requires ?? spec?.capabilities[0]?.id ?? null;
@@ -54,7 +91,7 @@ export function MachineBuilder() {
 
   const statusOf = (nodeId: string): NodeStatus => {
     const node = graph?.nodes.find((n) => n.id === nodeId);
-    if (!node) return "neutral";
+    if (!node || !runsMatch) return "neutral";
     if (node.kind === "component") {
       const h = componentHealth(data.faulty, focusTick, nodeId, node.maxAgeTicks ?? 0);
       return h.available ? "ok" : h.valid ? "warn" : "bad";
@@ -69,14 +106,14 @@ export function MachineBuilder() {
 
   const availabilityOf = (id: string): boolean => {
     const node = graph?.nodes.find((n) => n.id === id);
-    if (!node) return false;
+    if (!node || !runsMatch) return false;
     if (node.kind === "capability") return nodeAvailable(data.faulty, graph!, focusTick, id);
     return componentHealth(data.faulty, focusTick, id, node.maxAgeTicks ?? 0).available;
   };
 
   const generatedLine =
-    selectedNode?.kind === "capability" && compile.artifacts["capabilities.hpp"]
-      ? compile.artifacts["capabilities.hpp"]
+    selectedNode?.kind === "capability" && shown.artifacts["capabilities.hpp"]
+      ? shown.artifacts["capabilities.hpp"]
           .split("\n")
           .find((line) => line.includes(`ok[${selectedNode.id.toUpperCase()}] =`))
       : null;
@@ -103,9 +140,9 @@ export function MachineBuilder() {
               <Boxes size={20} />
             </span>
             <div>
-              <h2 className="mb-hero-name">{spec?.machine ?? "warehouse_bot"}</h2>
+              <h2 className="mb-hero-name">{spec?.machine ?? "machine"}</h2>
               <p className="mb-hero-desc">
-                Warehouse robot dependency model · compiled into a native capability policy.
+                Workspace {data.workspace.name} · dependency model compiled into a native capability policy.
               </p>
             </div>
           </div>
@@ -144,7 +181,11 @@ export function MachineBuilder() {
           />
           <Button variant="primary" onClick={() => void validate()} disabled={compiling}>
             <RefreshCw size={13} className={compiling ? "spin" : ""} aria-hidden="true" />
-            {compiling ? "Validating…" : "Validate graph"}
+            {compiling ? "Compiling…" : "Validate & compile"}
+          </Button>
+          <Button onClick={() => void save()} disabled={saving || compiling || yaml === data.specYaml} title="Store the definition as a new version of this workspace's specification">
+            <Save size={13} aria-hidden="true" />
+            {saving ? "Saving…" : "Save"}
           </Button>
         </div>
       </section>
@@ -152,6 +193,23 @@ export function MachineBuilder() {
       {tab === "graph" ? (
         graph && spec ? (
           <>
+            {showingFallback && (
+              <div className="mb-banner is-bad" role="alert">
+                <AlertTriangle size={14} aria-hidden="true" />
+                <span>
+                  The definition has {errors.length} error{errors.length === 1 ? "" : "s"}, so this is the <b>last valid model</b> of the workspace.{" "}
+                  <button type="button" className="link-btn" onClick={() => setTab("definition")}>Fix in the definition editor</button>
+                </span>
+              </div>
+            )}
+            {!showingFallback && !runsMatch && (
+              <div className="mb-banner" role="status">
+                <TriangleAlert size={14} aria-hidden="true" />
+                <span>
+                  This model differs from the one the recorded runs came from, so node colours are hidden rather than guessed. Save it and record a run to see live status.
+                </span>
+              </div>
+            )}
             <div className="mb-grid">
               <Panel className="mb-rail" title="Model" subtitle={`${graph.nodes.length} nodes`} flush>
                 <div className="mb-list-group">
@@ -214,6 +272,7 @@ export function MachineBuilder() {
                     height={520}
                     showControls
                     showMiniMap
+                    statusNote="Colours hidden: no recorded run for this model"
                   />
                 </Panel>
                 <div className="mb-summary">
@@ -266,7 +325,7 @@ export function MachineBuilder() {
                           </>
                         ) : (
                           <>
-                            <div className="kv"><dt>Rule</dt><dd>{spec.capabilities.find((c) => c.id === selectedNode.id)?.all_of.join(" && ")}</dd></div>
+                            <div className="kv"><dt>Rule</dt><dd className="kv-wrap">{selectedNode.rule ? selectedNode.rule.replace(/^[a-z0-9_]+ := /, "") : ""}</dd></div>
                             <div className="kv"><dt>Dependents</dt><dd>{dependents(selectedNode.id).length}</dd></div>
                           </>
                         )}
@@ -358,11 +417,30 @@ export function MachineBuilder() {
             subtitle="YAML · safe loader with duplicate-key detection"
             actions={
               <>
+                <select
+                  className="select mb-template-select"
+                  value=""
+                  onFocus={loadTemplates}
+                  onMouseDown={loadTemplates}
+                  onChange={(e) => applyTemplate(e.target.value)}
+                  disabled={client.mode !== "live"}
+                  aria-label="Load robot template"
+                  title={client.mode === "live" ? "Replace the editor contents with a built-in robot starter" : "Templates need the host API"}
+                >
+                  <option value="">Load robot template…</option>
+                  {templates === null && <option disabled>Loading…</option>}
+                  {templates?.map((t) => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
+                  ))}
+                </select>
                 <Button size="sm" onClick={resetYaml} icon={<RotateCcw size={12} />}>
                   Reset
                 </Button>
                 <Button size="sm" variant="primary" onClick={() => void validate()} disabled={compiling} icon={<RefreshCw size={12} className={compiling ? "spin" : ""} />}>
-                  Validate
+                  Validate &amp; compile
+                </Button>
+                <Button size="sm" onClick={() => void save()} disabled={saving || compiling || yaml === data.specYaml} icon={<Save size={12} />}>
+                  {saving ? "Saving…" : "Save"}
                 </Button>
               </>
             }
@@ -398,15 +476,20 @@ export function MachineBuilder() {
               <div className="kv"><dt>Artifacts</dt><dd>{Object.keys(compile.artifacts).length}</dd></div>
             </div>
           </Panel>
+          <div className="mb-def-wide">
+            <QuickEditor yaml={yaml} onChange={setYaml} />
+          </div>
         </div>
       )}
+
+      {notice && <p className={`dbg-note ${notice.tone === "ok" ? "is-ok" : "is-bad"}`} role="status">{notice.text}</p>}
 
       <div className="mb-foot">
         <span className="hint">
           <GitBranch size={12} aria-hidden="true" /> Same graph powers generation, evaluation and explanation.
         </span>
         <span className="hint">
-          <Activity size={12} aria-hidden="true" /> Availability shown at tick {focusTick} of run {data.faulty.meta.runId}.
+          <Activity size={12} aria-hidden="true" /> Availability shown at tick {focusTick} of run #{shortRunId(data.faulty.meta.runId)}.
         </span>
         {!compile.ok && (
           <Badge tone="bad" icon={<AlertTriangle size={11} />}>

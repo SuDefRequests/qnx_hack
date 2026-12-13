@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import {
@@ -11,6 +12,7 @@ import {
   GitFork,
   ListChecks,
   MapPin,
+  Play,
   ShieldAlert,
   XCircle,
 } from "lucide-react";
@@ -29,6 +31,8 @@ import {
   formatTick,
   nodeAvailable,
   outputAt,
+  runMatchesGraph,
+  shortRunId,
   stateAt,
 } from "../lib/run";
 
@@ -62,19 +66,46 @@ function revokedSpans(run: MachineRun): { start: number; end: number }[] {
 }
 
 export function Overview() {
-  const { data, compile } = useWorkspace();
+  const { data, compile, client, reloadWorkspace } = useWorkspace();
   const graph = compile.graph ?? data.compile.graph!;
   const run = data.faulty;
+  const requires = compile.spec?.control.requires ?? data.compile.spec?.control.requires ?? "navigation";
+  const machineName = compile.spec?.machine ?? data.compile.spec?.machine ?? "robot";
+  const [baselineBusy, setBaselineBusy] = useState(false);
+  const [baselineError, setBaselineError] = useState<string | null>(null);
+  // A clean, no-fault run of the current spec. It uses the native QNX evaluator
+  // when one is verified, otherwise the labelled simulation; never the robot.
+  const runBaseline = async () => {
+    setBaselineBusy(true);
+    setBaselineError(null);
+    try {
+      await client.startRun({
+        scenario: "E01",
+        mode: data.runtime.liveExecutionAvailable ? "LIVE_QNX" : "SIMULATED",
+        label: "Baseline (no faults)",
+        wait: true,
+      });
+      await reloadWorkspace();
+    } catch (err) {
+      setBaselineError(err instanceof Error ? err.message : String(err));
+      setBaselineBusy(false);
+    }
+  };
   const focusTick = run.metrics.firstRevocationTick ?? 0;
   const state = stateAt(run, focusTick);
   const output = outputAt(run, focusTick);
   const capabilities = graph.nodes.filter((n) => n.kind === "capability");
   const activeCaps = capabilities.filter((n) => nodeAvailable(run, graph, focusTick, n.id)).length;
-  const navigationUp = nodeAvailable(run, graph, focusTick, "navigation");
+  const navigationUp = nodeAvailable(run, graph, focusTick, requires);
+
+  // The twin's sensor cone: lit while any declared sensor is fresh at the focus tick.
+  const sensorsOk = graph.nodes
+    .filter((n) => n.kind === "component" && n.componentKind === "sensor")
+    .some((n) => componentHealth(run, focusTick, n.id, n.maxAgeTicks ?? 0).available);
 
   const statusOf = (nodeId: string): NodeStatus => {
     const node = graph.nodes.find((n) => n.id === nodeId);
-    if (!node) return "neutral";
+    if (!node || !runMatchesGraph(run, graph)) return "neutral";
     if (node.kind === "component") {
       const h = componentHealth(run, focusTick, nodeId, node.maxAgeTicks ?? 0);
       return h.available ? "ok" : h.valid ? "warn" : "bad";
@@ -88,7 +119,7 @@ export function Overview() {
       header: "Run",
       render: (r) => (
         <span>
-          <span className="home-run-id">#{r.meta.runId}</span>
+          <span className="home-run-id">#{shortRunId(r.meta.runId)}</span>
           {r.meta.parentRunId && <span className="home-fork-tag">fork</span>}
         </span>
       ),
@@ -119,9 +150,18 @@ export function Overview() {
     <div className="home">
       <PageHeader
         title="System Overview"
-        description="One robot, one graph, one event stream. Every figure below is computed from the recorded demo runs of the warehouse robot."
+        description={`One robot, one graph, one event stream. Every figure below is computed from the recorded runs of workspace "${data.workspace.name}".`}
         actions={
           <>
+            <button
+              className="btn btn-primary"
+              type="button"
+              onClick={() => void runBaseline()}
+              disabled={baselineBusy || client.mode !== "live"}
+              title={client.mode === "live" ? "Record a clean no-fault run of the current specification" : "Needs the host API (VITE_AION_API)"}
+            >
+              <Play size={14} aria-hidden="true" /> {baselineBusy ? "Running baseline…" : "Run baseline"}
+            </button>
             <Chip tone="neutral" icon={<Clock3 size={12} />}>
               Recorded runs
             </Chip>
@@ -132,15 +172,19 @@ export function Overview() {
         }
       />
 
-      <section className="home-hero" aria-label="WarehouseBot summary">
+      {baselineError && <p className="dbg-note is-bad" role="alert">Baseline run failed: {baselineError}</p>}
+
+      <section className="home-hero" aria-label={`${machineName} summary`}>
         <div className="home-hero-main">
           <div className="home-hero-title-row">
             <span className="home-hero-icon" aria-hidden="true">
               <Bot size={22} />
             </span>
             <div>
-              <h2 className="home-hero-name">WarehouseBot</h2>
-              <p className="home-hero-desc">Autonomous warehouse robot for material handling and intralogistics.</p>
+              <h2 className="home-hero-name">{machineName}</h2>
+              <p className="home-hero-desc">
+                Workspace {data.workspace.name} · motion requires <span className="mono">{requires}</span>
+              </p>
             </div>
           </div>
           <div className="home-hero-metrics">
@@ -172,8 +216,8 @@ export function Overview() {
       <div className="home-triad">
         <Panel
           title="Robot status"
-          subtitle={`Run #${run.meta.runId} · recorded at tick ${focusTick}`}
-          actions={<Chip tone={navigationUp ? "success" : "danger"} icon={navigationUp ? <CheckCircle2 size={12} /> : <ShieldAlert size={12} />}>{navigationUp ? "Navigating" : "Navigation revoked"}</Chip>}
+          subtitle={`Run #${shortRunId(run.meta.runId)} · recorded at tick ${focusTick}`}
+          actions={<Chip tone={navigationUp ? "success" : "danger"} icon={navigationUp ? <CheckCircle2 size={12} /> : <ShieldAlert size={12} />}>{navigationUp ? `${requires} available` : `${requires} revoked`}</Chip>}
         >
           <div className="home-robot-status">
             <div className="home-robot-status-art">
@@ -182,13 +226,13 @@ export function Overview() {
             <dl className="home-facts">
               <div className="home-fact">
                 <span className="home-fact-icon"><MapPin size={14} /></span>
-                <dt>Location</dt>
-                <dd>Aisle C-4 · {formatMm(state?.xMm ?? 0)}</dd>
+                <dt>Position</dt>
+                <dd>{formatMm(state?.xMm ?? 0)} of {formatMm(run.meta.goalMm)}</dd>
               </div>
               <div className="home-fact">
                 <span className="home-fact-icon"><ListChecks size={14} /></span>
                 <dt>Task</dt>
-                <dd>Aisle transport · #{run.meta.runId}</dd>
+                <dd title={run.meta.runId}>{run.meta.label}</dd>
               </div>
               <div className="home-fact">
                 <span className="home-fact-icon"><Gauge size={14} /></span>
@@ -237,11 +281,11 @@ export function Overview() {
               xMm={state?.xMm ?? 0}
               goalMm={run.meta.goalMm}
               vMmS={state?.vMmS ?? 0}
-              lidarOk={componentHealth(run, focusTick, "lidar", 5).available}
+              lidarOk={sensorsOk}
               compact
             />
             <div className="home-twin-meta">
-              <span>20 ms steps</span>
+              <span>{run.meta.stepMs} ms steps</span>
               <span>Recorded run</span>
               <span>{formatMm(state?.xMm ?? 0)} / {formatMm(run.meta.goalMm)}</span>
             </div>
@@ -279,7 +323,7 @@ export function Overview() {
                   </div>
                   <div className="home-step-body">
                     <div className="home-step-top">
-                      <span className="home-step-id">#{r.meta.runId}</span>
+                      <span className="home-step-id">#{shortRunId(r.meta.runId)}</span>
                       <span className="home-step-label">{r.meta.label}</span>
                       <Chip tone={result.tone} icon={result.icon}>
                         {result.label}

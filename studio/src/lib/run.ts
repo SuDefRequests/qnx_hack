@@ -115,3 +115,17 @@ export function percent(part: number, whole: number): number {
 export function shortHash(hash: string | null | undefined): string {
   return hash ? hash.slice(0, 12) : "unresolved";
 }
+
+/** Display form of a run id: host UUIDs are shortened to their first 8 hex digits. */
+export function shortRunId(runId: string): string {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(runId) ? runId.slice(0, 8) : runId;
+}
+
+/**
+ * True when the run was recorded from the very specification this graph was compiled from.
+ * Mask bits and sample names only mean something for that specification: against any other
+ * graph a run would colour nodes with another machine's data, so callers show neutral instead.
+ */
+export function runMatchesGraph(run: MachineRun, graph: MachineGraph): boolean {
+  return !run.meta.specHash || !graph.specHash || run.meta.specHash === graph.specHash;
+}

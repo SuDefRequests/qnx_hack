@@ -6,9 +6,10 @@
 
 .page-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-5);
+  gap: var(--space-3) var(--space-5);
   margin-bottom: var(--space-5);
 }
 .page-head h1 {
@@ -24,8 +25,15 @@
   font-size: 14px;
   color: var(--text-2);
 }
+.page-heading {
+  flex: 1 1 320px;
+  min-width: 0;
+}
 .page-actions {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  justify-content: flex-end;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -43,11 +51,13 @@
 }
 .panel-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   padding: 18px 20px 14px;
 }
 .panel-title-wrap {
+  flex: 1 1 160px;
   min-width: 0;
 }
 .panel-title {
@@ -296,12 +306,19 @@
 }
 .kv dt {
   color: var(--text-3);
+  flex: none;
 }
 .kv dd {
   margin: 0;
+  min-width: 0;
   color: var(--text);
   text-align: right;
   font-variant-numeric: tabular-nums;
+  /* Long identifiers and generated rules must wrap inside the panel, never push it wider. */
+  overflow-wrap: anywhere;
+}
+.kv dd.kv-wrap {
+  text-align: left;
 }
 
 /* ---------- Tables ---------- */

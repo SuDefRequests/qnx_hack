@@ -49,7 +49,28 @@ const formatBytes = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(
 type SpecTab = "yaml" | "json";
 
 export function Compiler() {
-  const { data, yaml, setYaml, compile, compiling, compileMs, validate, resetYaml } = useWorkspace();
+  const { data, client, refreshRuntime, yaml, setYaml, compile, compiling, compileMs, validate, resetYaml } = useWorkspace();
+  const hostMode = client.mode === "live";
+  const runtime = data.runtime;
+  const pipeline = runtime.pipeline;
+  const [action, setAction] = useState<string | null>(null);
+  const [actionResult, setActionResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const runAction = async (name: string, fn: () => Promise<{ ok: boolean; text: string }>) => {
+    setAction(name);
+    setActionResult(null);
+    try {
+      setActionResult(await fn());
+    } catch (err) {
+      setActionResult({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setAction(null);
+      void refreshRuntime();
+    }
+  };
+  const lastLine = (log: string) => log.trim().split("\n").slice(-3).join(" · ");
+  const buildCurrent = !!runtime.latestBuild && runtime.latestBuild.specHash === compile.specHash;
+  const hostCheckCurrent = !!runtime.latestHostCheck && runtime.latestHostCheck.specHash === compile.specHash;
   const [artifact, setArtifact] = useState<string>("capabilities.hpp");
   const [specTab, setSpecTab] = useState<SpecTab>("yaml");
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
@@ -140,14 +161,23 @@ export function Compiler() {
             <Code2 size={20} />
           </span>
           <div>
-            <div className="cmp-hero-name">{spec?.machine ?? "warehouse_bot"}</div>
-            <div className="cmp-hero-desc">Generation only · q++ build and deployment require a QNX host.</div>
+            <div className="cmp-hero-name">{spec?.machine ?? "machine"}</div>
+            <div className="cmp-hero-desc">
+              {hostMode
+                ? "Generated on the AION host · q++ build and deployment run through the host's fixed QNX workflow."
+                : "Generation only · q++ build and deployment require a QNX host."}
+            </div>
           </div>
         </div>
         <div className="cmp-hero-chips">
           <Chip tone={generated ? "success" : "neutral"} icon={<ShieldCheck size={12} />}>
             {generated ? `generated ${shortHash(compile.specHash)}` : "not generated"}
           </Chip>
+          {hostMode && (
+            <Chip tone={buildCurrent && runtime.latestBuild?.status === "SUCCEEDED" ? "success" : "neutral"} icon={<Hammer size={12} />}>
+              {buildCurrent && runtime.latestBuild?.status === "SUCCEEDED" ? `built ${runtime.latestBuild.buildId}` : "not built"}
+            </Chip>
+          )}
           <Chip tone={deployed ? "success" : "neutral"}>
             {deployed ? `deployed ${shortHash(deployed)}` : "deployed none"}
           </Chip>
@@ -161,7 +191,7 @@ export function Compiler() {
         <Panel
           className="cmp-editor"
           title="Machine Specification"
-          subtitle="warehouse_bot · frozen DSL"
+          subtitle={`${spec?.machine ?? "machine"} · Machine DSL`}
           actions={
             <Button size="sm" onClick={resetYaml} icon={<RotateCcw size={12} />}>
               Reset
@@ -233,13 +263,13 @@ export function Compiler() {
             )}
           </Panel>
 
-          <Panel title="Pipeline" subtitle="Only generation runs in the browser">
+          <Panel title="Pipeline" subtitle={hostMode ? "Generated ≠ compiled ≠ deployed ≠ connected" : "Only generation runs in the browser"}>
             <ol className="pipeline">
               <li className="pipe-step is-done">
                 <span className="pipe-icon"><Check size={12} /></span>
                 <div>
                   <div className="pipe-title">Parse, validate, resolve</div>
-                  <div className="pipe-note">Schema, references and cycles checked in the browser.</div>
+                  <div className="pipe-note">Schema, references and cycles checked {hostMode ? "by the host compiler" : "in the browser"}.</div>
                 </div>
               </li>
               <li className={`pipe-step ${compile.ok ? "is-done" : "is-blocked"}`}>
@@ -253,21 +283,72 @@ export function Compiler() {
                   </div>
                 </div>
               </li>
-              <li className="pipe-step is-blocked">
-                <span className="pipe-icon"><Hammer size={12} /></span>
+              <li className={`pipe-step ${hostMode && pipeline?.compiled === "done" ? "is-done" : "is-blocked"}`}>
+                <span className="pipe-icon">{hostMode && pipeline?.compiled === "done" ? <Check size={12} /> : <Hammer size={12} />}</span>
                 <div>
                   <div className="pipe-title">Build with q++</div>
-                  <div className="pipe-note">Requires a QNX host with SDP 8.0.</div>
+                  {hostMode ? (
+                    <>
+                      <div className="pipe-note">
+                        {buildCurrent && runtime.latestBuild
+                          ? `${runtime.latestBuild.status}: ${runtime.latestBuild.summary ?? ""}`
+                          : runtime.toolchainReason ?? "Not built for this specification yet."}
+                      </div>
+                      {hostCheckCurrent && runtime.latestHostCheck && (
+                        <div className="pipe-note">Host compiler check (not a QNX binary): {runtime.latestHostCheck.summary}</div>
+                      )}
+                      <div className="pipe-actions">
+                        <Button size="sm" disabled={!compile.ok || action !== null} onClick={() => void runAction("build", async () => {
+                          const r = await client.build("qnx");
+                          return { ok: r.ok, text: `${r.status}: ${r.summary}` };
+                        })}>{action === "build" ? "Building…" : "Build (q++)"}</Button>
+                        <Button size="sm" disabled={!compile.ok || action !== null} onClick={() => void runAction("check", async () => {
+                          const r = await client.build("host_check");
+                          return { ok: r.ok, text: `${r.status}: ${r.summary}` };
+                        })}>{action === "check" ? "Checking…" : "Host check"}</Button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="pipe-note">Requires a QNX host with SDP 8.0.</div>
+                  )}
                   <code className="pipe-cmd">q++ -Vgcc_ntox86_64 -std=c++17 -Igenerated -Iruntime/include runtime/supervisor.cpp -o build/aion_supervisor</code>
                 </div>
               </li>
-              <li className="pipe-step is-blocked">
-                <span className="pipe-icon"><UploadCloud size={12} /></span>
+              <li className={`pipe-step ${hostMode && pipeline?.deployed === "done" && pipeline.connected === "done" ? "is-done" : "is-blocked"}`}>
+                <span className="pipe-icon">{hostMode && pipeline?.connected === "done" ? <Check size={12} /> : <UploadCloud size={12} />}</span>
                 <div>
                   <div className="pipe-title">Deploy to guest</div>
-                  <div className="pipe-note">Requires a connected QNX 8.0 target. The workbench never deploys from the UI.</div>
+                  {hostMode ? (
+                    <>
+                      <div className="pipe-note">
+                        {pipeline?.connected === "done"
+                          ? `HELLO verified: ${runtime.guestEndpoint ?? "guest"} runs build ${runtime.buildId} with this spec.`
+                          : pipeline?.connected === "mismatch"
+                            ? `Guest runs spec ${shortHash(runtime.specHash)}, not the current ${shortHash(compile.specHash)}. Rebuild and redeploy.`
+                            : runtime.lastError ?? "Not deployed."}
+                      </div>
+                      <div className="pipe-actions">
+                        <Button size="sm" disabled={pipeline?.compiled !== "done" || action !== null} onClick={() => void runAction("deploy", async () => {
+                          const r = await client.deploy("deploy");
+                          return { ok: r.ok, text: `${r.status ?? (r.ok ? "SUCCEEDED" : "FAILED")}: ${lastLine(r.log)}` };
+                        })}>{action === "deploy" ? "Deploying…" : "Deploy & start"}</Button>
+                        <Button size="sm" disabled={action !== null} onClick={() => void runAction("connect", async () => {
+                          const r = await client.connectRuntime();
+                          return { ok: r.connected, text: r.connected ? `HELLO ok · build ${r.buildId}` : r.lastError ?? "not connected" };
+                        })}>{action === "connect" ? "Connecting…" : "Connect"}</Button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="pipe-note">Requires a connected QNX 8.0 target. The workbench never deploys from the UI.</div>
+                  )}
                 </div>
               </li>
+              {actionResult && (
+                <li className={`pipe-step ${actionResult.ok ? "is-done" : "is-blocked"}`} role="status">
+                  <span className="pipe-icon">{actionResult.ok ? <Check size={12} /> : <AlertTriangle size={12} />}</span>
+                  <div className="pipe-note">{actionResult.text}</div>
+                </li>
+              )}
             </ol>
           </Panel>
 
