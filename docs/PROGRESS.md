@@ -1,6 +1,6 @@
 # AION progress
 
-Branch `feat/studio-dev`. Updated 2026-12-13, 21:30 IST.
+Branch `feat/studio-dev`. Updated 2026-12-13, 21:40 IST.
 
 ## Completed
 
@@ -38,6 +38,8 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:30 IST.
 | `npm run qnx:run` against the QNX guest | **pass** (see Step 2) |
 | `npm test`: host, 15 tests in total. `qnx.test.ts` (6) adds SYS identity and old-bridge tolerance. `server.test.ts` (9) covers: status/graph/scenarios; CORS; compile without deploy; run → events paging → states window → replay → fork → disk reload; 503 with no guest and SIMULATED labelling; 409 on a spec mismatch; input validation (bad ids, faults, body size); WS telemetry with a live fault and stop; guest vanishing mid-run → FAILED and reconnect. The fake bridge stands in for QNX in these tests. | **pass**, 4 repeated runs |
 | Host API against the real QNX guest | **pass** (see Step 3) |
+| `npm test`: host now asserts `scenarioId` and the "+ live fault" relabel | **pass** (43 total with engine) |
+| Studio `tsc -b` + `vite build`, live and local modes driven in Chrome | **pass** (see Step 4). Lint: 11 warnings; 7 were already there; 3 new are set-state-in-effect in the Digital Twin's live follow, 1 is fast-refresh on the provider. |
 
 **QNX target and first native execution** ([evidence](evidence/2026-12-13-first-qnx-run.md))
 - QNX SDP 8.0 (Build 141) is installed at `D:\QNXHACKS`. The q++ / GCC 12.2.0 `gcc_ntox86_64` toolchain works.
@@ -99,11 +101,37 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:30 IST.
   - stop → `STOPPED`;
   - bridge killed mid-run → `FAILED` with a zero command, and the link recovered after restart.
 
+**Step 4: Studio live** ([evidence](evidence/2026-12-13-studio-live.md))
+- To run it: `npm run serve`, then `npm run dev:live`, then open http://127.0.0.1:5173. With `npm run dev` and no host API, Studio uses the in-browser engine and labels everything SIMULATED.
+- `studio/src/api/client.ts` has two clients behind one interface (`AionClient`):
+  - **live** (host API): run list, start/stop, live faults, replay with provenance, fork, `waitForRun`, and a telemetry socket that reconnects;
+  - **local**: the in-browser engine.
+- `studio/src/data/workspace.ts`, live mode:
+  - compiles the host's spec in the browser and refuses to start on a hash mismatch;
+  - picks the latest QNX run for each demo role (nominal, IMU stale, LiDAR dropout, its fork, its replay);
+  - records any missing role on boot: through QNX when the guest is up, or with the host model, labelled SIMULATED, when it is down;
+  - runs once per page and waits for the host's run slot, so StrictMode or a second tab cannot cause double recording.
+- `WorkspaceProvider` holds the runs and runtime status as live state:
+  - it streams `tick` frames into a live run, flushed at about 12 Hz;
+  - it joins a run already in progress by backfilling from `GET /runs/{id}`;
+  - it adds each finished run from the host's record;
+  - it collects notifications for runs, faults, replays and link changes.
+- Views (same layout and styling as before):
+  - **Shell**: a run-in-progress chip; QNX online/offline/spec-mismatch/host-API-offline status, with OS, build and target on hover; the QNX target environment shows the guest OS; notifications are real.
+  - **Digital Twin**: starts real-time runs on QNX, follows them tick by tick, injects a dropout into any component mid-run, and stops. It shows the policy source, the build, and per-tick guest eval and MsgSend time. Operating status reflects the transport status.
+  - **Time Debugger**: "Replay on QNX" with the result chip (`Replay 493/493 match · QNX`). A new inspector group shows the policy reply: evaluator, transport, guest eval, MsgSend round trip and shadow check.
+  - **Experiment Lab**: the fault run and its mitigation fork both run through the host (on QNX when online). Two hard-coded claims are now computed from the runs: "No safety events observed" is now a real violation / shadow-mismatch / link-error count, and the detection-delay text is derived from the measured delay.
+  - **Overview**: replay shows matched/compared (it showed compared only). Footnotes give the policy source, build and measured MsgSend p50/p99, with a VM caveat.
+  - **Compiler**: the build and deploy steps are marked done only when the guest reports the same spec hash.
+- Host: `scenarioId` in run meta. A run with injected faults loses its scenario id and gets a "+ N live fault" label, so it never stands in for the catalogue scenario. Tick telemetry includes the input. `/graph` and `/compile` return the spec.
+- Fixed a pre-existing bug: the Time Debugger's event-marker lane had no CSS and rendered as run-on text.
+- Host run ids are shown in short form (`160321-5fca`); the full id is kept in data and URLs.
+- **Checked live in Chrome against QNX:** boot from an empty store recorded the demo set on QNX. A real-time LiDAR run in the twin was revoked at 205 (mask `01011011`, target 0). A motor fault was injected mid-run. Replay on QNX gave 493/493. The experiment ran on QNX with 0 violations, shadow mismatches or link errors. No console errors. Local mode was also checked: everything labelled SIMULATED, no errors.
+
 ## Not done yet
 
-- **Step 4, Studio live:** views read runs through the client (`VITE_AION_API=http://127.0.0.1:8000`). Also needed: telemetry, disconnected and hash-mismatch states, `GET /runs` in the client, and IPC shown as "not measured" in SIMULATED mode.
+- **Studio automated tests:** the Studio has no unit tests yet (`vitest --passWithNoTests`). The live checks above used a throwaway browser script that is not in the repo. Next: add client/loader tests with a fake host.
 - **Steps 5–6:** experiments E01–E08, benchmarks, LICENSE (team to confirm Apache-2.0), README, video, Devpost.
-- Commit the bridge `SYS` change, then rebuild so the deployed build id is clean (currently `…-dirty`).
 
 ## Blockers
 
@@ -123,4 +151,4 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:30 IST.
 
 ## Next task
 
-Step 4: switch Studio to the live API. That covers the run list, run/replay/fork actions, telemetry over WS, the runtime status bar (connected / disconnected / spec mismatch), and Experiment Lab running through `POST /runs` and `POST /runs/{id}/fork` instead of calling `simulateRun` locally.
+Step 5: experiments E01–E08 with evidence. That includes E05 (latency under real-time pacing compared with back-to-back runs) and E07 (kill the supervisor or bridge mid-run). Also add Studio client tests.

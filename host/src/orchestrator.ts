@@ -70,6 +70,8 @@ interface ActiveRun {
   kind: "run" | "fork" | "replay";
   stop: boolean;
   faults: FaultWindow[];
+  /** Faults added while running; such a run no longer matches its catalogue scenario. */
+  injected: number;
   tick: number;
   maxTicks: number;
   partial: { inputs: TickUpdate["input"][]; outputs: TickUpdate["output"][]; states: TickUpdate["state"][]; events: MachineRun["events"] };
@@ -173,7 +175,7 @@ export class Orchestrator {
 
   private claim(kind: ActiveRun["kind"], runId: string, maxTicks: number, faults: FaultWindow[]): ActiveRun {
     if (this.active) throw new HttpError(409, `busy: ${this.active.kind} ${this.active.runId} is in progress`);
-    this.active = { runId, kind, stop: false, faults, tick: 0, maxTicks, partial: { inputs: [], outputs: [], states: [], events: [] }, meta: null };
+    this.active = { runId, kind, stop: false, faults, injected: 0, tick: 0, maxTicks, partial: { inputs: [], outputs: [], states: [], events: [] }, meta: null };
     return this.active;
   }
 
@@ -187,6 +189,7 @@ export class Orchestrator {
     let faults: FaultWindow[];
     let label: string;
     const scenarioId = typeof body.scenario === "string" ? body.scenario : "custom";
+    let catalogueId: string | null = null;
     if (body.faults !== undefined) {
       faults = this.validateFaults(body.faults, maxTicks);
       label = typeof body.label === "string" ? body.label.slice(0, 80) : `Custom: ${faults.map((f) => `${f.node} ${f.kind}`).join(", ") || "no faults"}`;
@@ -195,6 +198,7 @@ export class Orchestrator {
       if (!scenario) throw new HttpError(422, `unknown scenario "${scenarioId}"`);
       faults = scenario.faults.map((f) => ({ ...f }));
       label = scenario.label;
+      catalogueId = scenario.id;
     }
 
     const runId = newRunId();
@@ -214,6 +218,7 @@ export class Orchestrator {
       faults: active.faults,
       maxTicks,
       seed,
+      scenarioId: catalogueId,
       startedAt: new Date().toISOString(),
     };
     this.launch(active, options, policy, pace);
@@ -278,6 +283,7 @@ export class Orchestrator {
           faults: active.faults,
           parentRunId: options.parentRunId ?? null,
           forkTick: options.forkTick ?? null,
+          scenarioId: options.scenarioId ?? null,
           status: "RUNNING" as const,
           startedAt: options.startedAt ?? new Date().toISOString(),
         };
@@ -293,6 +299,7 @@ export class Orchestrator {
       writer!.writeTick(update);
       this.telemetry.publish("tick", options.runId, {
         tick: update.input.tick,
+        input: update.input,
         state: update.state,
         output: update.output,
         events: update.events,
@@ -303,6 +310,10 @@ export class Orchestrator {
       .then(async (run) => {
         if (writer?.error) {
           run.meta.status = "FAILED";
+        }
+        if (active.injected > 0) {
+          run.meta.scenarioId = null;
+          run.meta.label = `${run.meta.label} + ${active.injected} live fault${active.injected === 1 ? "" : "s"}`;
         }
         if (run.meta.status === "FAILED") this.link.noteFailure(`run ${run.meta.runId} lost the QNX link`);
         if (!writer) writer = this.store.begin(run.meta);
@@ -338,6 +349,7 @@ export class Orchestrator {
     const [fault] = this.validateFaults([body], a.maxTicks);
     if (fault.startTick <= a.tick + 1) throw new HttpError(422, `start_tick must be in the future (current tick ${a.tick})`);
     a.faults.push(fault); // the engine reads the schedule every tick
+    a.injected += 1;
     this.telemetry.publish("fault", runId, { fault });
     return { run_id: runId, status: "RUNNING", fault };
   }

@@ -129,7 +129,7 @@ describe("host API", () => {
     expect(busy.status).toBe(409);
 
     const run = await h.waitDone(id);
-    expect(run.meta).toMatchObject({ mode: "LIVE_QNX", buildId: "test-bridge", status: "COMPLETED" });
+    expect(run.meta).toMatchObject({ mode: "LIVE_QNX", buildId: "test-bridge", status: "COMPLETED", scenarioId: "lidar_dropout" });
     expect(run.metrics.transportErrors).toBe(0);
     expect(run.metrics.shadowMismatches).toBe(0);
     const lost = run.events.find((e: { type: string; node: string }) => e.type === "component_unavailable" && e.node === "lidar");
@@ -161,7 +161,7 @@ describe("host API", () => {
     expect(fork.status).toBe(202);
     expect(fork.body.parent_run_id).toBe(id);
     const child = await h.waitDone(fork.body.run_id);
-    expect(child.meta).toMatchObject({ parentRunId: id, mode: "LIVE_QNX", status: "COMPLETED" });
+    expect(child.meta).toMatchObject({ parentRunId: id, mode: "LIVE_QNX", status: "COMPLETED", scenarioId: null });
     // A 30-tick dropout costs fewer revoked ticks than the parent's 100-tick one.
     expect(child.metrics.revokedTicks).toBeLessThan(run.metrics.revokedTicks);
     expect(child.states[0].tick).toBe(150);
@@ -256,6 +256,8 @@ describe("host API", () => {
     expect((await h.post(`/runs/${id}/stop`)).status).toBe(202);
     const run = await h.waitDone(id);
     expect(run.meta.status).toBe("STOPPED");
+    expect(run.meta.scenarioId).toBeNull();
+    expect(run.meta.label).toMatch(/\+ 1 live fault$/);
     expect(run.meta.faults).toContainEqual({ node: "motor", kind: "unavailable", startTick: tickNow + 10, endTick: tickNow + 20 });
     expect(run.events.some((e: { type: string; node: string }) => e.type === "component_unavailable" && e.node === "motor")).toBe(true);
     // Real-time pacing: elapsed wall time tracks ticks x 20 ms.

@@ -179,6 +179,8 @@ export interface RunMeta {
   faults: FaultWindow[];
   parentRunId: string | null;
   forkTick: number | null;
+  /** Catalogue scenario this run was started from (null for custom faults and forks). */
+  scenarioId?: string | null;
   status: "RUNNING" | "COMPLETED" | "STOPPED" | "FAILED";
   startedAt: string;
 }

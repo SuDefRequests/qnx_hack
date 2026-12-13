@@ -30,6 +30,7 @@ import {
   nodeAvailable,
   outputAt,
   stateAt,
+  runRef,
 } from "../lib/run";
 
 function runResult(run: MachineRun): { tone: ChipTone; label: string; icon: ReactNode } {
@@ -62,9 +63,11 @@ function revokedSpans(run: MachineRun): { start: number; end: number }[] {
 }
 
 export function Overview() {
-  const { data, compile } = useWorkspace();
+  const { data, compile, runtime } = useWorkspace();
   const graph = compile.graph ?? data.compile.graph!;
   const run = data.faulty;
+  const onQnx = run.meta.mode === "LIVE_QNX";
+  const qnxRuns = data.runs.filter((r) => r.meta.mode === "LIVE_QNX").length;
   const focusTick = run.metrics.firstRevocationTick ?? 0;
   const state = stateAt(run, focusTick);
   const output = outputAt(run, focusTick);
@@ -88,7 +91,7 @@ export function Overview() {
       header: "Run",
       render: (r) => (
         <span>
-          <span className="home-run-id">#{r.meta.runId}</span>
+          <span className="home-run-id">#{runRef(r.meta.runId)}</span>
           {r.meta.parentRunId && <span className="home-fork-tag">fork</span>}
         </span>
       ),
@@ -119,11 +122,11 @@ export function Overview() {
     <div className="home">
       <PageHeader
         title="System Overview"
-        description="One robot, one graph, one event stream. Every figure below is computed from the recorded demo runs of the warehouse robot."
+        description={`One robot, one graph, one event stream. Every figure below is computed from the recorded demo runs of the warehouse robot${onQnx ? ", whose policy decisions came from the QNX guest" : ""}.`}
         actions={
           <>
-            <Chip tone="neutral" icon={<Clock3 size={12} />}>
-              Recorded runs
+            <Chip tone={qnxRuns > 0 ? "success" : "neutral"} icon={<Clock3 size={12} />}>
+              {qnxRuns > 0 ? `${qnxRuns} of ${data.runs.length} runs recorded on QNX` : "Recorded runs · simulated"}
             </Chip>
             <Link className="btn" to="/experiments">
               Open experiment lab <ArrowUpRight size={14} aria-hidden="true" />
@@ -159,8 +162,11 @@ export function Overview() {
               <div className="home-hero-metric-label">Controlled stop</div>
             </div>
             <div className="home-hero-metric">
-              <div className="home-hero-metric-value">{data.replay.comparedTicks}</div>
-              <div className="home-hero-metric-label">Replay ticks matched</div>
+              <div className={`home-hero-metric-value ${data.replay.mismatches > 0 ? "is-danger" : ""}`}>
+                {data.replay.comparedTicks - data.replay.mismatches}
+                <span className="home-hero-metric-unit"> / {data.replay.comparedTicks}</span>
+              </div>
+              <div className="home-hero-metric-label">Replay ticks matched{data.replay.mode === "LIVE_QNX" ? " on QNX" : ""}</div>
             </div>
           </div>
         </div>
@@ -172,7 +178,7 @@ export function Overview() {
       <div className="home-triad">
         <Panel
           title="Robot status"
-          subtitle={`Run #${run.meta.runId} · recorded at tick ${focusTick}`}
+          subtitle={`Run #${runRef(run.meta.runId)} · recorded at tick ${focusTick}`}
           actions={<Chip tone={navigationUp ? "success" : "danger"} icon={navigationUp ? <CheckCircle2 size={12} /> : <ShieldAlert size={12} />}>{navigationUp ? "Navigating" : "Navigation revoked"}</Chip>}
         >
           <div className="home-robot-status">
@@ -188,7 +194,7 @@ export function Overview() {
               <div className="home-fact">
                 <span className="home-fact-icon"><ListChecks size={14} /></span>
                 <dt>Task</dt>
-                <dd>Aisle transport · #{run.meta.runId}</dd>
+                <dd>Aisle transport · #{runRef(run.meta.runId)}</dd>
               </div>
               <div className="home-fact">
                 <span className="home-fact-icon"><Gauge size={14} /></span>
@@ -279,7 +285,7 @@ export function Overview() {
                   </div>
                   <div className="home-step-body">
                     <div className="home-step-top">
-                      <span className="home-step-id">#{r.meta.runId}</span>
+                      <span className="home-step-id">#{runRef(r.meta.runId)}</span>
                       <span className="home-step-label">{r.meta.label}</span>
                       <Chip tone={result.tone} icon={result.icon}>
                         {result.label}
@@ -317,9 +323,21 @@ export function Overview() {
       </div>
 
       <div className="home-footnotes">
-        <Chip tone="accent" icon={<FlaskConical size={12} />}>
-          All values are computed locally from the recorded runs
-        </Chip>
+        {onQnx ? (
+          <Chip tone="accent" icon={<FlaskConical size={12} />}>
+            Policy on QNX guest · build {run.meta.buildId}
+            {run.metrics.p50IpcUs !== null ? ` · MsgSend p50 ${run.metrics.p50IpcUs} µs, p99 ${run.metrics.p99IpcUs} µs (VM, not hard real-time)` : ""}
+          </Chip>
+        ) : (
+          <Chip tone="accent" icon={<FlaskConical size={12} />}>
+            {data.source === "live" ? "Runs computed by the host model (QNX offline when recorded)" : "All values are computed locally from the recorded runs"}
+          </Chip>
+        )}
+        {data.source === "live" && (
+          <Chip tone={runtime.connected ? "success" : "neutral"} icon={<Bot size={12} />}>
+            {runtime.connected ? `Guest online: ${runtime.os ?? "QNX"}` : "QNX guest offline now"}
+          </Chip>
+        )}
         <Chip tone="neutral" icon={<GitFork size={12} />}>
           Fork keeps the same build and specification
         </Chip>

@@ -104,6 +104,7 @@ export interface SimOptions {
   seed?: number;
   parentRunId?: string | null;
   forkTick?: number | null;
+  scenarioId?: string | null;
   /** Pre-step state of the first tick (a checkpoint, for forks). */
   startTick?: number;
   startXmm?: number;
@@ -138,6 +139,7 @@ export function* runSteps(options: SimOptions & Backed): Generator<PolicyRequest
     goalMm = DEFAULT_GOAL_MM,
     seed = 42,
     parentRunId = null,
+    scenarioId = null,
     forkTick = null,
     startTick = 0,
     startXmm = 0,
@@ -439,6 +441,7 @@ export function* runSteps(options: SimOptions & Backed): Generator<PolicyRequest
     faults,
     parentRunId,
     forkTick,
+    scenarioId,
     status,
     startedAt,
   };

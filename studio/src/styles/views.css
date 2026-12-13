@@ -1640,3 +1640,82 @@
     display: none;
   }
 }
+
+/* Digital Twin: live run controls */
+.twin-live {
+  gap: 10px;
+}
+.twin-live-select {
+  width: auto;
+  min-width: 150px;
+}
+.twin-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--success);
+}
+.twin-live-error {
+  flex-basis: 100%;
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}
+.exp-error {
+  color: var(--danger);
+}
+
+/* Time Debugger: event markers above the tracks (aligned with .track-bar) */
+.track-marker-lane {
+  position: relative;
+  margin-left: calc(var(--track-label) + 10px);
+  margin-bottom: 4px;
+}
+.track-marker {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 16px;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.track-marker-pin {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--text-3);
+}
+.track-marker-text {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--raised);
+}
+.marker-fault_injected .track-marker-pin,
+.marker-capability_revoked .track-marker-pin,
+.marker-controlled_stop .track-marker-pin {
+  background: var(--danger);
+}
+.marker-fault_injected,
+.marker-capability_revoked,
+.marker-controlled_stop {
+  color: var(--danger);
+}
+.marker-fault_cleared .track-marker-pin,
+.marker-capability_restored .track-marker-pin,
+.marker-goal_reached .track-marker-pin {
+  background: var(--success);
+}
+.marker-fault_cleared,
+.marker-capability_restored,
+.marker-goal_reached {
+  color: var(--success);
+}
+.track-marker.is-end {
+  flex-direction: row-reverse;
+  transform: translateX(calc(-100% + 2px));
+}

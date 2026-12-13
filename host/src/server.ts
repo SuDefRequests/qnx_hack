@@ -136,6 +136,7 @@ export function createServer(options: ServerOptions): AionServer {
         {
           ok: result.ok,
           spec_hash: result.specHash ?? null,
+          spec: result.spec ?? null,
           graph: result.graph ?? null,
           diagnostics: result.diagnostics,
           artifacts: result.artifacts,
@@ -146,7 +147,7 @@ export function createServer(options: ServerOptions): AionServer {
     }
 
     if (method === "GET" && url.pathname === "/graph") {
-      return [200, { spec_hash: graph.specHash, deployed_hash: link.status().spec_hash, graph, spec_yaml: options.specYaml }];
+      return [200, { spec_hash: graph.specHash, deployed_hash: link.status().spec_hash, graph, spec, spec_yaml: options.specYaml }];
     }
 
     if (method === "GET" && url.pathname === "/runtime/status") {

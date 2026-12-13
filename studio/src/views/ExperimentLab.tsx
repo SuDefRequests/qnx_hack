@@ -12,10 +12,9 @@ import {
 import { FlaskConical, GitFork, Play } from "lucide-react";
 import { useWorkspace } from "../app/WorkspaceProvider";
 import { Badge, Chip, KeyValue, Metric, PageHeader, Panel, StatusDot } from "../components/ui";
-import { forkOptions, simulateRun } from "@aion/engine";
 import type { MachineRun } from "@aion/engine";
 import { readThemeTokens } from "../lib/theme";
-import { formatMm, runStartTick, shortHash, stateAt } from "../lib/run";
+import { formatMm, runStartTick, shortHash, stateAt, runRef } from "../lib/run";
 
 function lastTick(run: MachineRun): number {
   return run.states[run.states.length - 1]?.tick ?? 0;
@@ -28,12 +27,15 @@ const SERIES = [
 ] as const;
 
 export function ExperimentLab() {
-  const { data, compile } = useWorkspace();
+  const { data, compile, client, runtime, telemetryOpen, runToCompletion } = useWorkspace();
   const graph = compile.graph ?? data.compile.graph!;
   const spec = compile.spec ?? data.compile.spec!;
 
-  const [runs, setRuns] = useState<MachineRun[]>(data.runs);
+  const runs = data.runs;
   const baselineId = data.nominal.meta.runId;
+  const [running, setRunning] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const qnxUsable = client.mode === "live" && telemetryOpen && runtime.connected && runtime.specMatch !== false;
   const [faultedId, setFaultedId] = useState(data.faulty.meta.runId);
   const [mitigatedId, setMitigatedId] = useState(data.fork.meta.runId);
   const [form, setForm] = useState({ node: "lidar", kind: "dropout", start: 200, end: 300 });
@@ -97,8 +99,10 @@ export function ExperimentLab() {
       );
     }
     if (faulted.metrics.detectionDelayMs !== null) {
+      const ticks = Math.round(faulted.metrics.detectionDelayMs / faulted.meta.stepMs);
+      const firstFault = faulted.meta.faults[0];
       list.push(
-        `Detection delay is ${faulted.metrics.detectionDelayMs} ms in the faulted run: the guest revokes navigation five 20 ms ticks after the LiDAR sample freezes.`,
+        `Detection delay is ${faulted.metrics.detectionDelayMs} ms in the faulted run: ${faulted.meta.mode === "LIVE_QNX" ? "the QNX guest" : "the host model"} revokes navigation ${ticks} tick${ticks === 1 ? "" : "s"} (${faulted.meta.stepMs} ms each) after the ${firstFault ? `${firstFault.node} ${firstFault.kind}` : "fault"} starts.`,
       );
     }
     list.push(
@@ -107,34 +111,49 @@ export function ExperimentLab() {
     return list;
   }, [mitigated, faulted, commonEnd]);
 
-  const runExperiment = () => {
+  const runExperiment = async () => {
     const start = Math.max(1, Math.min(form.start, form.end - 1));
     const end = Math.max(start + 1, Math.min(form.end, 500));
-    const n = expNumber;
-    const faultRun = simulateRun({
-      runId: `E${n}-fault`,
-      label: `${form.node} ${form.kind === "unavailable" ? "unavailable" : "frozen"} ${start}–${end}`,
-      spec,
-      graph,
-      faults: [{ node: form.node, kind: form.kind, startTick: start, endTick: end }],
-      startedAt: new Date().toISOString(),
-    });
     const shortEnd = Math.max(start + 10, Math.min(end, start + 30));
-    // Fork from the last checkpoint strictly before the fault, with an earlier repair.
-    const forkRun = simulateRun(
-      forkOptions(faultRun, spec, graph, {
-        runId: `E${n}-fork`,
-        label: `${form.node} repaired at ${shortEnd}`,
-        forkTick: Math.max(runStartTick(faultRun), start - 1),
-        faults: [{ node: form.node, kind: form.kind, startTick: start, endTick: shortEnd }],
-        startedAt: new Date().toISOString(),
-      }),
-    );
-    setRuns((prev) => [...prev, faultRun, forkRun]);
-    setFaultedId(faultRun.meta.runId);
-    setMitigatedId(forkRun.meta.runId);
-    setExpNumber((v) => v + 1);
+    const backend = client.mode === "live" && !qnxUsable ? ("simulated" as const) : undefined;
+    setError(null);
+    try {
+      setRunning(`Running the fault on ${backend ? "the host model" : client.mode === "live" ? "the QNX guest" : "the local engine"}…`);
+      const faultRun = await runToCompletion(() =>
+        client.startRun({
+          label: `${form.node} ${form.kind === "unavailable" ? "unavailable" : "frozen"} ${start}–${end}`,
+          faults: [{ node: form.node, kind: form.kind, startTick: start, endTick: end }],
+          pace: "fast",
+          backend,
+        }),
+      );
+      // Fork from the last checkpoint strictly before the fault, with an earlier repair.
+      setRunning(`Forking #${runRef(faultRun.meta.runId)} with the repair at tick ${shortEnd}…`);
+      const forkRun = await runToCompletion(() =>
+        client.fork(faultRun.meta.runId, Math.max(runStartTick(faultRun), start - 1), [
+          { node: form.node, kind: form.kind, startTick: start, endTick: shortEnd },
+        ], { pace: "fast", backend }),
+      );
+      setFaultedId(faultRun.meta.runId);
+      setMitigatedId(forkRun.meta.runId);
+      setExpNumber((v) => v + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRunning(null);
+    }
   };
+
+  const chosen = [baseline, faulted, mitigated];
+  const integrity = chosen.reduce(
+    (n, r) => ({
+      violations: n.violations + r.metrics.policyViolations,
+      shadow: n.shadow + r.metrics.shadowMismatches,
+      transport: n.transport + r.metrics.transportErrors,
+    }),
+    { violations: 0, shadow: 0, transport: 0 },
+  );
+  const allQnx = chosen.every((r) => r.meta.mode === "LIVE_QNX");
 
   const deltaHint = (faultedValue: number, baselineValue: number, unit: string) => {
     const delta = faultedValue - baselineValue;
@@ -148,7 +167,7 @@ export function ExperimentLab() {
         description="Inject a fault, replay it, and fork a mitigation. Every outcome below is produced by running the deterministic plant and policy evaluator on this machine."
         actions={
           <Badge tone="info" icon={<FlaskConical size={11} />}>
-            EXP-{String(Math.max(1, expNumber - 1)).padStart(3, "0")} · local
+            EXP-{String(Math.max(1, expNumber - 1)).padStart(3, "0")} · {allQnx ? "QNX guest" : "simulated"}
           </Badge>
         }
       />
@@ -210,20 +229,27 @@ export function ExperimentLab() {
                   />
                 </div>
               </div>
-              <button className="btn btn-primary exp-run-btn" type="button" onClick={runExperiment}>
-                <Play size={13} aria-hidden="true" /> Run experiment
+              <button className="btn btn-primary exp-run-btn" type="button" onClick={runExperiment} disabled={running !== null || runtime.busy}>
+                <Play size={13} aria-hidden="true" /> {running ? "Running…" : qnxUsable ? "Run experiment on QNX" : "Run experiment"}
               </button>
+              {running && <p className="hint" role="status">{running}</p>}
+              {error && <p className="hint exp-error" role="alert">{error}</p>}
               <p className="hint">
                 The run injects the fault, then creates a mitigated fork from the last checkpoint before it, repairing the fault 30 ticks after injection.
+                {client.mode === "live"
+                  ? qnxUsable
+                    ? " Both runs send every policy step to the QNX guest."
+                    : " The QNX guest is offline, so both runs use the host model and are labelled SIMULATED."
+                  : " No host API is configured, so both runs are computed in the browser (SIMULATED)."}
               </p>
             </div>
           </Panel>
 
           <Panel title="Run summary" subtitle={`Normalized at common tick ${commonEnd}`}>
             <dl>
-              <KeyValue label="Baseline"><span className="exp-runref">#{baseline.meta.runId}</span></KeyValue>
-              <KeyValue label="Faulted"><span className="exp-runref">#{faulted.meta.runId}</span></KeyValue>
-              <KeyValue label="Mitigated"><span className="exp-runref">#{mitigated.meta.runId}</span></KeyValue>
+              <KeyValue label="Baseline"><span className="exp-runref">#{runRef(baseline.meta.runId)}</span></KeyValue>
+              <KeyValue label="Faulted"><span className="exp-runref">#{runRef(faulted.meta.runId)}</span></KeyValue>
+              <KeyValue label="Mitigated"><span className="exp-runref">#{runRef(mitigated.meta.runId)}</span></KeyValue>
               <KeyValue label="Fork checkpoint">{mitigated.meta.forkTick ?? "n/a"}</KeyValue>
               <KeyValue label="Spec hash"><span className="hash">{shortHash(compile.specHash)}</span></KeyValue>
             </dl>
@@ -353,19 +379,19 @@ export function ExperimentLab() {
             <div className="exp-cf">
               <div className="exp-cf-node">
                 <span className="exp-cf-kind">Baseline</span>
-                <span className="exp-cf-id">#{baseline.meta.runId}</span>
+                <span className="exp-cf-id">#{runRef(baseline.meta.runId)}</span>
                 <span className="exp-cf-stat">{formatMm(progress(baseline))} at tick {commonEnd}</span>
               </div>
               <span className="exp-cf-arrow" aria-hidden="true">→</span>
               <div className="exp-cf-branches">
                 <div className="exp-cf-node is-bad">
                   <span className="exp-cf-kind">Faulted replay</span>
-                  <span className="exp-cf-id">#{faulted.meta.runId}</span>
+                  <span className="exp-cf-id">#{runRef(faulted.meta.runId)}</span>
                   <span className="exp-cf-stat">{formatMm(progress(faulted))} at tick {commonEnd}</span>
                 </div>
                 <div className="exp-cf-node is-ok">
                   <span className="exp-cf-kind">Mitigated fork</span>
-                  <span className="exp-cf-id">#{mitigated.meta.runId}</span>
+                  <span className="exp-cf-id">#{runRef(mitigated.meta.runId)}</span>
                   <span className="exp-cf-stat">{formatMm(progress(mitigated))} at tick {commonEnd}</span>
                 </div>
               </div>
@@ -381,7 +407,8 @@ export function ExperimentLab() {
             <dl>
               <KeyValue label="ID"><span className="mono">EXP-{String(Math.max(1, expNumber - 1)).padStart(3, "0")}</span></KeyValue>
               <KeyValue label="Policy"><span className="mono">{spec.machine} / {spec.control.requires}</span></KeyValue>
-              <KeyValue label="Environment">Warehouse A · simulated</KeyValue>
+              <KeyValue label="Environment">Warehouse A · simulated plant</KeyValue>
+              <KeyValue label="Policy">{allQnx ? `QNX guest · ${faulted.meta.buildId}` : chosen.map((r) => (r.meta.mode === "LIVE_QNX" ? "QNX" : "sim")).join(" / ")}</KeyValue>
               <KeyValue label="Robots">1</KeyValue>
               <KeyValue label="Step">20 ms logical</KeyValue>
               <KeyValue label="Runs">{runs.length} recorded</KeyValue>
@@ -392,9 +419,9 @@ export function ExperimentLab() {
             <ul className="exp-runstatus">
               {runs.map((run) => (
                 <li key={run.meta.runId} className="exp-runstatus-item">
-                  <span className="exp-runstatus-id">#{run.meta.runId}</span>
+                  <span className="exp-runstatus-id">#{runRef(run.meta.runId)}</span>
                   <span className="exp-runstatus-label">{run.meta.label}</span>
-                  <StatusDot tone={run.metrics.goalReached ? "ok" : "warn"} label={run.metrics.goalReached ? "Success" : "Stopped"} />
+                  <StatusDot tone={run.metrics.goalReached ? "ok" : "warn"} label={`${run.metrics.goalReached ? "Success" : "Stopped"} · ${run.meta.mode === "LIVE_QNX" ? "QNX" : "sim"}`} />
                 </li>
               ))}
             </ul>
@@ -410,7 +437,13 @@ export function ExperimentLab() {
               ))}
             </ul>
             <div className="exp-findings-foot">
-              <Chip tone="success" icon={<FlaskConical size={12} />}>No safety events observed</Chip>
+              {integrity.violations + integrity.shadow + integrity.transport === 0 ? (
+                <Chip tone="success" icon={<FlaskConical size={12} />}>No policy violations, shadow mismatches or link errors</Chip>
+              ) : (
+                <Chip tone="danger" icon={<FlaskConical size={12} />}>
+                  {integrity.violations} violations · {integrity.shadow} shadow mismatches · {integrity.transport} link errors
+                </Chip>
+              )}
               <Chip tone="warning">Simulated plant · not calibrated</Chip>
             </div>
           </Panel>

@@ -62,6 +62,7 @@ export function Compiler() {
   const errors = diagnostics.filter((d) => d.severity === "error");
   const generated = !!compile.specHash;
   const deployed = data.runtime.specHash;
+  const deployedMatches = !!deployed && deployed === compile.specHash;
   const activeSpecTab: SpecTab = specTab === "json" && !spec ? "yaml" : specTab;
 
   const rows: ArtifactRow[] = useMemo(
@@ -141,15 +142,15 @@ export function Compiler() {
           </span>
           <div>
             <div className="cmp-hero-name">{spec?.machine ?? "warehouse_bot"}</div>
-            <div className="cmp-hero-desc">Generation only · q++ build and deployment require a QNX host.</div>
+            <div className="cmp-hero-desc">Generation only in Studio · build with scripts\build_qnx.bat, deploy with scripts/qnx_start.sh --deploy.</div>
           </div>
         </div>
         <div className="cmp-hero-chips">
           <Chip tone={generated ? "success" : "neutral"} icon={<ShieldCheck size={12} />}>
             {generated ? `generated ${shortHash(compile.specHash)}` : "not generated"}
           </Chip>
-          <Chip tone={deployed ? "success" : "neutral"}>
-            {deployed ? `deployed ${shortHash(deployed)}` : "deployed none"}
+          <Chip tone={!deployed ? "neutral" : deployedMatches ? "success" : "danger"}>
+            {!deployed ? "deployed unknown" : deployedMatches ? `deployed ${shortHash(deployed)}` : `guest runs ${shortHash(deployed)}`}
           </Chip>
         </div>
         <Button variant="primary" onClick={() => void validate()} disabled={compiling} icon={<RefreshCw size={13} className={compiling ? "spin" : ""} />}>
@@ -253,19 +254,29 @@ export function Compiler() {
                   </div>
                 </div>
               </li>
-              <li className="pipe-step is-blocked">
+              <li className={`pipe-step ${deployedMatches ? "is-done" : "is-blocked"}`}>
                 <span className="pipe-icon"><Hammer size={12} /></span>
                 <div>
                   <div className="pipe-title">Build with q++</div>
-                  <div className="pipe-note">Requires a QNX host with SDP 8.0.</div>
+                  <div className="pipe-note">
+                    {deployedMatches
+                      ? `The guest reports build ${data.runtime.buildId} compiled from this spec.`
+                      : deployed
+                        ? `The guest was built from spec ${shortHash(deployed)}, not this one. Rebuild with scripts\build_qnx.bat (QNX SDP 8.0).`
+                        : "Requires QNX SDP 8.0. Build with scripts\build_qnx.bat."}
+                  </div>
                   <code className="pipe-cmd">q++ -Vgcc_ntox86_64 -std=c++17 -Igenerated -Iruntime/include runtime/supervisor.cpp -o build/aion_supervisor</code>
                 </div>
               </li>
-              <li className="pipe-step is-blocked">
+              <li className={`pipe-step ${deployedMatches && data.runtime.connected ? "is-done" : "is-blocked"}`}>
                 <span className="pipe-icon"><UploadCloud size={12} /></span>
                 <div>
                   <div className="pipe-title">Deploy to guest</div>
-                  <div className="pipe-note">Requires a connected QNX 8.0 target. The workbench never deploys from the UI.</div>
+                  <div className="pipe-note">
+                    {deployedMatches && data.runtime.connected
+                      ? `Running on ${data.runtime.os ?? "the QNX guest"} at ${data.runtime.target ?? "the guest"}. Redeploy with scripts/qnx_start.sh --deploy; the workbench never deploys from the UI.`
+                      : "Requires a connected QNX 8.0 target. Deploy with scripts/qnx_start.sh --deploy; the workbench never deploys from the UI."}
+                  </div>
                 </div>
               </li>
             </ol>

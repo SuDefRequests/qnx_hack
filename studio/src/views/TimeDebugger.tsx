@@ -8,6 +8,7 @@ import {
   GitFork,
   Pause,
   Play,
+  RotateCcw,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useWorkspace } from "../app/WorkspaceProvider";
@@ -21,6 +22,7 @@ import {
   StatusDot,
 } from "../components/ui";
 import type { MachineRun, TraceEvent } from "@aion/engine";
+import type { ReplayView } from "../api/client";
 import {
   causalChain,
   findLatestEventOfType,
@@ -31,6 +33,7 @@ import {
   outputAt,
   runStartTick,
   stateAt,
+  runRef,
 } from "../lib/run";
 
 type Speed = "1" | "5" | "10";
@@ -57,6 +60,11 @@ const MARKER_LABEL: Record<string, string> = {
   controlled_stop: "Stop",
   goal_reached: "Goal",
 };
+
+function formatNs(ns: number | null | undefined): string {
+  if (ns === null || ns === undefined) return "not measured";
+  return ns >= 1000 ? `${(ns / 1000).toFixed(2)} µs` : `${ns} ns`;
+}
 
 function lastTick(run: MachineRun): number {
   return run.states[run.states.length - 1]?.tick ?? 0;
@@ -88,9 +96,12 @@ function evidenceTag(event: TraceEvent): string {
 }
 
 export function TimeDebugger() {
-  const { data, compile } = useWorkspace();
+  const { data, compile, client, replay, runtime } = useWorkspace();
   const graph = compile.graph ?? data.compile.graph!;
   const runs = data.runs;
+  const [replays, setReplays] = useState<Record<string, ReplayView>>(() => ({ [data.replay.runId]: data.replay }));
+  const [replaying, setReplaying] = useState(false);
+  const [replayError, setReplayError] = useState<string | null>(null);
   const [runId, setRunId] = useState(data.faulty.meta.runId);
   const run = runs.find((r) => r.meta.runId === runId) ?? data.faulty;
   const start = runStartTick(run);
@@ -104,7 +115,39 @@ export function TimeDebugger() {
   useEffect(() => {
     setTick(run.metrics.firstRevocationTick ?? runStartTick(run));
     setPlaying(false);
+    setReplayError(null);
   }, [run]);
+
+  // Show the latest stored replay of the selected run, if the host has one.
+  useEffect(() => {
+    let cancelled = false;
+    const id = run.meta.runId;
+    if (replays[id]) return;
+    client
+      .getReplays(id)
+      .then((list) => {
+        const latest = list[list.length - 1];
+        if (!cancelled && latest) setReplays((r) => ({ ...r, [id]: latest }));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [client, run.meta.runId, replays]);
+
+  const runReplay = async () => {
+    setReplaying(true);
+    setReplayError(null);
+    try {
+      const report = await replay(run.meta.runId);
+      setReplays((r) => ({ ...r, [report.runId]: report }));
+    } catch (err) {
+      setReplayError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setReplaying(false);
+    }
+  };
+  const replayReport = replays[run.meta.runId];
 
   useEffect(() => {
     if (!playing) return;
@@ -282,10 +325,29 @@ export function TimeDebugger() {
             <Chip tone="neutral" icon={<Flag size={12} />}>
               {run.meta.parentRunId ? "Forked run" : "Recorded run"}
             </Chip>
+            {replayReport && (
+              <Chip
+                tone={replayReport.mismatches === 0 ? "success" : "danger"}
+                icon={<RotateCcw size={12} />}
+              >
+                <span title={`${replayReport.note}${replayReport.replayedAt ? ` · ${new Date(replayReport.replayedAt).toLocaleString()}` : ""}`}>
+                  Replay {replayReport.comparedTicks - replayReport.mismatches}/{replayReport.comparedTicks} match · {replayReport.mode === "LIVE_QNX" ? "QNX" : "host model"}
+                </span>
+              </Chip>
+            )}
+            <button
+              className="btn btn-sm"
+              type="button"
+              onClick={runReplay}
+              disabled={replaying || runtime.busy}
+              title={run.meta.mode === "LIVE_QNX" ? "Send the recorded inputs to the QNX guest again and compare every tick" : "Re-run the recorded inputs through the host model and compare every tick"}
+            >
+              <RotateCcw size={12} aria-hidden="true" /> {replaying ? "Replaying…" : run.meta.mode === "LIVE_QNX" ? "Replay on QNX" : "Replay"}
+            </button>
             <select className="select dbg-run-select" value={runId} onChange={(e) => setRunId(e.target.value)} aria-label="Select run to debug">
               {runs.map((r) => (
                 <option key={r.meta.runId} value={r.meta.runId}>
-                  #{r.meta.runId} · {r.meta.label}
+                  #{runRef(r.meta.runId)} · {r.meta.label}
                 </option>
               ))}
             </select>
@@ -293,8 +355,9 @@ export function TimeDebugger() {
         }
       />
 
+      {replayError && <p className="hint exp-error" role="alert">Replay failed: {replayError}</p>}
       <div className="dbg-kpis">
-        <Metric label="Run" value={`#${run.meta.runId}`} hint={`${run.meta.mode} · seed ${run.meta.seed}`} />
+        <Metric label="Run" value={`#${runRef(run.meta.runId)}`} hint={`${run.meta.mode === "LIVE_QNX" ? `QNX · ${run.meta.buildId}` : "SIMULATED"} · seed ${run.meta.seed}`} />
         <Metric label="Ticks" value={run.metrics.ticks} unit="× 20 ms" hint={`${(run.metrics.durationMs / 1000).toFixed(1)} s recorded`} />
         <Metric label="Revoked" value={run.metrics.revokedTicks} unit="ticks" tone={run.metrics.revokedTicks ? "danger" : "success"} hint={`first at tick ${run.metrics.firstRevocationTick ?? "n/a"}`} />
         <Metric label="Stop window" value={run.metrics.stopDurationMs ?? 0} unit="ms" tone="warning" hint="controlled stop duration" />
@@ -304,7 +367,7 @@ export function TimeDebugger() {
       <Panel
         className="dbg-timeline"
         title="Timeline"
-        subtitle={`Run #${run.meta.runId} · arrow keys step, Shift+arrows jump 10, Space plays`}
+        subtitle={`Run #${runRef(run.meta.runId)} · arrow keys step, Shift+arrows jump 10, Space plays`}
         actions={
           <div className="dbg-transport">
             <button className="btn btn-icon" type="button" onClick={() => seek(tick - 1)} aria-label="Step back one tick" title="Step back one tick (Left arrow)">
@@ -343,7 +406,7 @@ export function TimeDebugger() {
             {markers.items.map((m) => (
               <span
                 key={m.id}
-                className={`track-marker marker-${m.type}`}
+                className={`track-marker marker-${m.type} ${m.left > 80 ? "is-end" : ""}`}
                 style={{ left: `${m.left}%`, top: m.lane * 18 }}
               >
                 <span className="track-marker-pin" />
@@ -478,6 +541,14 @@ export function TimeDebugger() {
             <div className="kv"><dt>Navigation</dt><dd>{nodeAvailable(run, graph, tick, "navigation") ? "available" : "revoked"}</dd></div>
           </div>
           <div className="dbg-kv-group">
+            <div className="dbg-kv-title">Policy reply</div>
+            <div className="kv"><dt>Evaluated by</dt><dd>{run.meta.mode === "LIVE_QNX" ? "aion_supervisor (QNX guest)" : "host model"}</dd></div>
+            <div className="kv"><dt>Transport</dt><dd>{output?.transportStatus ?? "unknown"}{output?.errorCode ? ` · ${output.errorCode}` : ""}</dd></div>
+            <div className="kv"><dt>Guest eval</dt><dd className="mono">{run.meta.mode === "LIVE_QNX" ? formatNs(output?.evalNs) : "not measured"}</dd></div>
+            <div className="kv"><dt>MsgSend round trip</dt><dd className="mono">{formatNs(output?.ipcNs)}</dd></div>
+            <div className="kv"><dt>Shadow check</dt><dd>{output?.shadowMatch === true ? "guest = host model" : output?.shadowMatch === false ? "MISMATCH" : run.meta.mode === "LIVE_QNX" ? "no guest reply" : "n/a (host model)"}</dd></div>
+          </div>
+          <div className="dbg-kv-group">
             <div className="dbg-kv-title">Available mask</div>
             <div className="dbg-mask-names">
               {decodedNames.map((n) => (
@@ -571,7 +642,7 @@ export function TimeDebugger() {
       <Panel
         className="dbg-compare"
         title="Comparison"
-        subtitle={`Faulted run #${faultedRun.meta.runId} vs mitigated fork #${fork.meta.runId} at common tick ${compareEnd}`}
+        subtitle={`Faulted run #${runRef(faultedRun.meta.runId)} vs mitigated fork #${runRef(fork.meta.runId)} at common tick ${compareEnd}`}
         actions={
           <Link className="btn btn-sm" to="/experiments">
             Open in Experiment Lab <ArrowRight size={12} aria-hidden="true" />

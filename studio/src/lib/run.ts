@@ -1,5 +1,8 @@
 import type { MachineGraph, MachineRun, MachineRunOutputs, MachineRunState } from "@aion/engine";
 
+/** The recorded arrays of a run; a run still streaming from the host has these but no metrics. */
+export type RunLike = Pick<MachineRun, "inputs" | "outputs" | "states" | "events">;
+
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -35,21 +38,21 @@ export function bitAt(mask: string | null, index: number): boolean {
   return mask !== null && ((BigInt(mask) >> BigInt(index)) & 1n) === 1n;
 }
 
-export function runStartTick(run: MachineRun): number {
+export function runStartTick(run: RunLike): number {
   return run.inputs[0]?.tick ?? 0;
 }
 
-export function outputAt(run: MachineRun, tick: number): MachineRunOutputs | undefined {
+export function outputAt(run: RunLike, tick: number): MachineRunOutputs | undefined {
   const offset = tick - runStartTick(run);
   return run.outputs[offset];
 }
 
-export function stateAt(run: MachineRun, tick: number): MachineRunState | undefined {
+export function stateAt(run: RunLike, tick: number): MachineRunState | undefined {
   const offset = tick - runStartTick(run);
   return run.states[offset];
 }
 
-export function nodeAvailable(run: MachineRun, graph: MachineGraph, tick: number, nodeId: string): boolean {
+export function nodeAvailable(run: RunLike, graph: MachineGraph, tick: number, nodeId: string): boolean {
   const output = outputAt(run, tick);
   const node = graph.nodes.find((n) => n.id === nodeId);
   if (!output || !node) return false;
@@ -57,7 +60,7 @@ export function nodeAvailable(run: MachineRun, graph: MachineGraph, tick: number
 }
 
 export function componentHealth(
-  run: MachineRun,
+  run: RunLike,
   tick: number,
   id: string,
   maxAge: number,
@@ -70,12 +73,12 @@ export function componentHealth(
   return { available, age, valid };
 }
 
-export function eventsUpTo(run: MachineRun, tick: number) {
+export function eventsUpTo(run: RunLike, tick: number) {
   return run.events.filter((e) => e.tick <= tick);
 }
 
 export function latestEvent(
-  run: MachineRun,
+  run: RunLike,
   type: string,
   atOrBefore: number,
 ): (typeof run.events)[number] | undefined {
@@ -88,7 +91,7 @@ export function latestEvent(
 }
 
 /** Walks parent_event_ids backwards and returns the chain, root first. */
-export function causalChain(run: MachineRun, eventId: number): (typeof run.events)[number][] {
+export function causalChain(run: RunLike, eventId: number): (typeof run.events)[number][] {
   const byId = new Map(run.events.map((e) => [e.eventId, e]));
   const seen = new Set<number>();
   const chain: (typeof run.events)[number][] = [];
@@ -104,7 +107,7 @@ export function causalChain(run: MachineRun, eventId: number): (typeof run.event
   return chain;
 }
 
-export function findLatestEventOfType(run: MachineRun, types: string[], atOrBefore: number) {
+export function findLatestEventOfType(run: RunLike, types: string[], atOrBefore: number) {
   const matches = run.events.filter((e) => e.tick <= atOrBefore && types.includes(e.type));
   return matches[matches.length - 1];
 }
@@ -116,4 +119,10 @@ export function percent(part: number, whole: number): number {
 
 export function shortHash(hash: string | null | undefined): string {
   return hash ? hash.slice(0, 12) : "unresolved";
+}
+
+/** Short display form of a host run id (r20261213-160321-5fca -> 160321-5fca); other ids pass through. */
+export function runRef(runId: string): string {
+  const m = /^r\d{8}-(\d{6}-[0-9a-f]{4})$/.exec(runId);
+  return m ? m[1] : runId;
 }

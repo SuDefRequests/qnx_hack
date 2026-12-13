@@ -5,6 +5,7 @@ import { Shell } from "./components/Shell";
 import { WorkspaceProvider } from "./app/WorkspaceProvider";
 import { loadWorkspace } from "./data/workspace";
 import type { WorkspaceData } from "./data/workspace";
+import type { AionClient } from "./api/client";
 
 const Overview = lazy(() => import("./views/Overview").then((m) => ({ default: m.Overview })));
 const MachineBuilder = lazy(() => import("./views/MachineBuilder").then((m) => ({ default: m.MachineBuilder })));
@@ -13,7 +14,7 @@ const DigitalTwin = lazy(() => import("./views/DigitalTwin").then((m) => ({ defa
 const TimeDebugger = lazy(() => import("./views/TimeDebugger").then((m) => ({ default: m.TimeDebugger })));
 const ExperimentLab = lazy(() => import("./views/ExperimentLab").then((m) => ({ default: m.ExperimentLab })));
 
-function BootScreen() {
+function BootScreen({ message }: { message: string }) {
   return (
     <div className="boot">
       <div className="boot-mark" aria-hidden="true">
@@ -26,7 +27,7 @@ function BootScreen() {
       </div>
       <div>
         <div className="boot-title">AION Studio</div>
-        <div className="boot-sub">Compiling the machine specification and replaying the demo runs…</div>
+        <div className="boot-sub" role="status">{message}</div>
       </div>
       <div className="boot-bar" role="progressbar" aria-label="Loading studio data">
         <span />
@@ -60,14 +61,17 @@ function page(element: ReactNode) {
 }
 
 export default function App() {
-  const [data, setData] = useState<WorkspaceData | null>(null);
+  const [loaded, setLoaded] = useState<{ data: WorkspaceData; client: AionClient } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState("Compiling the machine specification…");
 
   useEffect(() => {
     let cancelled = false;
-    loadWorkspace()
+    loadWorkspace((message) => {
+      if (!cancelled) setProgress(message);
+    })
       .then((workspace) => {
-        if (!cancelled) setData(workspace);
+        if (!cancelled) setLoaded(workspace);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -78,10 +82,10 @@ export default function App() {
   }, []);
 
   if (error) return <FatalError message={error} />;
-  if (!data) return <BootScreen />;
+  if (!loaded) return <BootScreen message={progress} />;
 
   return (
-    <WorkspaceProvider data={data}>
+    <WorkspaceProvider data={loaded.data} client={loaded.client}>
       <BrowserRouter>
         <Routes>
           <Route element={<Shell />}>
