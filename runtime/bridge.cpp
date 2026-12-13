@@ -206,7 +206,7 @@ std::string handle_line(char* line, Supervisor& sup, Stats& stats) {
     if (!std::strcmp(tok[0], "HELLO") && n == 1) {
         const int rc = sup.ensure();
         if (rc == ERR_SPEC_MISMATCH) return err_line(0, ERR_SPEC_MISMATCH, 0);
-        return std::string("HELLO ") + std::to_string(aion::VERSION) + " " + aion::SPEC_HASH + " " + AION_BUILD_ID + "\n";
+        return std::string("HELLO ") + std::to_string(aion::proto::VERSION) + " " + aion::SPEC_HASH + " " + AION_BUILD_ID + "\n";
     }
     if (!std::strcmp(tok[0], "QUIT") && n == 1) return std::string();
     if (!std::strcmp(tok[0], "SYS") && n == 1) {
