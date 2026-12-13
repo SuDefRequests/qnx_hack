@@ -5,6 +5,7 @@
   "description": "AION - compile reality, debug time. Machine dependency compiler, QNX-native policy runtime and causal time debugger.",
   "workspaces": [
     "engine",
+    "host",
     "studio"
   ],
   "engines": {
@@ -13,9 +14,11 @@
   "scripts": {
     "dev": "npm run dev -w studio",
     "build": "npm run build -w studio",
-    "test": "npm test -w engine",
-    "typecheck": "npm run typecheck -w engine",
+    "test": "npm test -w engine -w host",
+    "typecheck": "npm run typecheck -w engine -w host",
     "compile:spec": "node engine/src/cli/aionc.ts compile specifications/warehouse_bot.yaml --out generated",
-    "check:generated": "node engine/src/cli/aionc.ts check specifications/warehouse_bot.yaml --out generated"
+    "check:generated": "node engine/src/cli/aionc.ts check specifications/warehouse_bot.yaml --out generated",
+    "qnx:build": "scripts\\build_qnx.bat",
+    "qnx:run": "node host/src/cli/qnx-run.ts"
   }
 }

@@ -53,8 +53,9 @@ export function percentile(values: number[], p: number): number | null {
   return sorted[Math.min(sorted.length - 1, rank - 1)];
 }
 
+/** ns -> us with ns resolution (guest policy evaluation takes tens of ns). */
 function toUs(ns: number | null): number | null {
-  return ns === null ? null : Math.round(ns / 100) / 10;
+  return ns === null ? null : Math.round(ns) / 1000;
 }
 
 function faultAt(faults: FaultWindow[], component: string, tick: number): FaultWindow | undefined {

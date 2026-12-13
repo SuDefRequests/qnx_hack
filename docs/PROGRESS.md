@@ -1,6 +1,6 @@
 # AION progress
 
-Branch `feat/studio-dev`. Updated 2026-12-13, 21:15 IST.
+Branch `feat/studio-dev`. Updated 2026-12-13, 21:45 IST.
 
 ## Completed
 
@@ -34,6 +34,8 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:15 IST.
 | `npm run check:generated` | **pass** |
 | `generated_tests.cpp` built with host g++ 6.3 `-Wall -Wextra -Werror` | **26/26 pass**. Rule tampering detected (22/26). Host only, **not QNX evidence**. |
 | Studio lint | 9 warnings that already existed in `TimeDebugger.tsx` (hook deps) |
+| `npm test`: host, 5 tests (spec-mismatch refusal, live-equivalent run over TCP, ERR → zero command, garbage line → MALFORMED, silent guest → FAILED) | **pass** |
+| `npm run qnx:run` against the QNX guest | **pass** (see Step 2) |
 
 **QNX target and first native execution** ([evidence](evidence/2026-12-13-first-qnx-run.md))
 - QNX SDP 8.0 (Build 141) is installed at `D:\QNXHACKS`. The q++ / GCC 12.2.0 `gcc_ntox86_64` toolchain works.
@@ -41,10 +43,33 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:15 IST.
 - `scripts/build_qnx.bat` cross-compiles everything; `scripts/qnx_ssh.sh deploy|run` copies files to and runs commands on the target.
 - On QNX: `policy_tests` 26/26 pass. `ipc_smoke` gives `reply=42` between two processes. 10,000 `MsgSend` round trips under a 20 ms `TimerTimeout` had 0 errors: p50 1.58 µs, p95 16.92 µs, p99 18.77 µs, max 478 µs (observed in a VM).
 
+**Step 2: QNX runtime and live closed loop** ([evidence](evidence/2026-12-13-qnx-closed-loop.md))
+- `runtime/include/protocol.hpp` defines the fixed-size `StepRequest`/`StepReply`/`InfoRequest`/`InfoReply` ABI, with `static_assert` checks and request validation.
+- `runtime/supervisor.cpp` (`aion_supervisor`):
+  - `name_attach` and a `MsgReceive` loop that handles pulses, the connect handshake and system messages;
+  - validates every request, runs the generated `aion::evaluate` timed with `ClockCycles`, gates speed on `CONTROL_NODE`;
+  - answers `MSG_INFO` with its spec hash; optional `-p` SCHED_FIFO priority; prints stats on SIGTERM.
+- `runtime/bridge.cpp` (`aion_bridge`):
+  - TCP on 7070 with strict line parsing (4 KiB limit, single spaces, ranges);
+  - `name_open` plus a spec-hash check against the supervisor;
+  - `MsgSend` under a 20 ms `TimerTimeout`, reply validation, ERR codes 1–7, automatic reopen after the supervisor dies;
+  - `TCP_NODELAY`, SIGPIPE ignored, build id taken from git.
+- `host/` (`@aion/host`):
+  - `BridgeClient` is strict, allows one outstanding request, and closes on timeout or stray lines;
+  - `QnxPolicy` (a `PolicyBackend`) refuses a guest with a different spec hash and times the link;
+  - `qnx-run` CLI runs the full slice.
+- `contracts/wire.md` documents the TCP protocol, native ABI, ERR codes and mask order.
+- `scripts/qnx_start.sh [--deploy]` restarts the runtime on the guest.
+- **Live on QNX:**
+  - the 4 fault scenarios revoke at 205/203/200/202;
+  - every run matches the host model on 2,199/2,199 ticks, with 0 shadow mismatches;
+  - replay through QNX: 0 mismatches over 493 ticks;
+  - fork with an earlier repair: goal at tick 412 instead of 492;
+  - guest eval p50 36–47 ns; MsgSend p50 4.3–12.6 µs, p99 31–34 µs.
+
 ## Not done yet
 
-- **Step 2, QNX runtime:** `runtime/include/protocol.hpp`, `supervisor.cpp`, `bridge.cpp`. The toolchain, target and deploy scripts are ready.
-- **Step 3, host orchestrator:** HTTP + WebSocket API, the QNX TCP backend, JSONL run storage.
+- **Step 3, host orchestrator:** the HTTP + WebSocket API (handbook routes) on top of `QnxPolicy`, JSONL run storage under `runs/`, one-run lock, runtime status endpoint.
 - **Step 4, Studio live:** views read runs through the client; telemetry; disconnected and hash-mismatch states.
 - **Steps 5–6:** experiments E01–E08, benchmarks, LICENSE (team to confirm Apache-2.0), README, video, Devpost.
 
@@ -60,9 +85,9 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:15 IST.
 
 ## Unverified assumptions
 
-- Port 7070 on the guest is reachable from the host. SSH over the same VMware NAT network already works, but 7070 hasn't been tested yet.
+- Verified: port 7070 on the guest is reachable from the host over VMware NAT.
 - Verified: `name_attach` is permitted in this image (`--secpol` is off by default).
 
 ## Next task
 
-Write `runtime/include/protocol.hpp`, `runtime/supervisor.cpp` and `runtime/bridge.cpp` against `generated/capabilities.hpp` and `engine/src/wire.ts`. Build them with `scripts/build_qnx.bat` and test STEP round trips from the host to `192.168.91.128:7070`.
+Step 3: build the host API server in `host/` (handbook routes plus `WS /telemetry`) on top of `QnxPolicy` and the engine, with JSONL run persistence. Then switch the Studio to the live client.

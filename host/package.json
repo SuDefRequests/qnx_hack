@@ -1,0 +1,20 @@
+{
+  "name": "@aion/host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AION host orchestrator: QNX bridge client, run orchestration, API",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "qnx-run": "node src/cli/qnx-run.ts"
+  },
+  "dependencies": {
+    "@aion/engine": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

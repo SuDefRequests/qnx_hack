@@ -12,6 +12,14 @@ call "%QNX_SDP%\qnxsdp-env.bat" >nul
 cd /d "%~dp0.."
 if not exist build mkdir build
 
+rem Build id: git revision of runtime/ and generated/, marked -dirty if they have local changes.
+set GITREV=nogit
+for /f %%i in ('git rev-parse --short^=10 HEAD 2^>nul') do set GITREV=%%i
+set DIRTY=
+for /f %%i in ('git status --porcelain -- runtime generated 2^>nul') do set DIRTY=-dirty
+echo #define AION_BUILD_ID "qnx800-x86_64-%GITREV%%DIRTY%"> build\build_id.h
+echo build_qnx: build id qnx800-x86_64-%GITREV%%DIRTY%
+
 set CXX=q++ -Vgcc_ntox86_64 -std=c++17 -D_QNX_SOURCE -Wall -Wextra -O2
 set FAILED=0
 
@@ -19,7 +27,7 @@ call :build hello            runtime\smoke\hello.cpp
 call :build ipc_smoke        runtime\smoke\ipc_smoke.cpp
 call :build policy_tests     generated\generated_tests.cpp -Igenerated
 if exist runtime\supervisor.cpp call :build aion_supervisor runtime\supervisor.cpp -Igenerated -Iruntime\include
-if exist runtime\bridge.cpp     call :build aion_bridge     runtime\bridge.cpp -Igenerated -Iruntime\include -lsocket
+if exist runtime\bridge.cpp     call :build aion_bridge     runtime\bridge.cpp -Igenerated -Iruntime\include -Ibuild -lsocket
 
 q++ -V 2>&1 | findstr /C:"(default)" > build\toolchain.txt
 echo build_qnx: toolchain %QNX_HOST%

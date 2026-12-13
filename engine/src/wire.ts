@@ -26,6 +26,7 @@ export const ERR_CODES = {
   4: "SUPERVISOR_UNAVAILABLE",
   5: "BAD_SUPERVISOR_REPLY",
   6: "UNKNOWN_COMMAND",
+  7: "SPEC_MISMATCH",
 } as const;
 
 export class WireError extends Error {
