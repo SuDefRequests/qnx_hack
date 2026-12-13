@@ -205,12 +205,11 @@ Not yet reviewed:
 - LICENSE: Apache-2.0, approved by the team on 2026-12-14. Added the canonical text from apache.org, plus a `NOTICE` stating that no QNX software is included. `"license": "Apache-2.0"` is set in every package.
 - README rewritten for the integrated system: what works (with evidence links), how it works, local and live quick starts, experiments, limits, layout.
 - `PRODUCT.md`'s FastAPI note is corrected (the route set is implemented in Node). `handover.md` is marked historical.
-- **Push to `SuDefRequests/qnx_hack` refused (HTTP 403).** The GitHub account `knightspan` has no write access there. On 2026-12-14 the user asked to publish the work to `https://github.com/knightspan/aion-qnx` instead (remote `aion`).
+- **Pushed.** `feat/studio-dev` is on `SuDefRequests/qnx_hack` (`origin`) and on `knightspan/aion-qnx` (`aion`). The first push to `origin` was refused (HTTP 403); write access was granted later on 2026-12-14.
 - The live browser checks in Step 4 used a throwaway script that is not in the repo. The Studio unit tests cover the client and loader, but not the views.
 
 ## Blockers
 
-- Push to `origin` (`SuDefRequests/qnx_hack`) refused (403) for account `knightspan`. The work is published to `knightspan/aion-qnx` instead.
 - None for QNX. Note: C: has only about 3.5 GB free.
 
 ## Target notes
