@@ -13,9 +13,14 @@ case "${1:-}" in
     shift
     files=("$@")
     if [ ${#files[@]} -eq 0 ]; then mapfile -t files < <(find build -maxdepth 1 -type f ! -name '*.txt'); fi
-    ssh "${OPTS[@]}" "root@$HOST" 'mkdir -p /tmp/aion'
-    scp "${OPTS[@]}" "${files[@]}" "root@$HOST:/tmp/aion/"
-    ssh "${OPTS[@]}" "root@$HOST" 'chmod +x /tmp/aion/*'
+    # Upload into a staging folder, then rename into place. Writing over an executable that is
+    # running (or has only just exited) fails on QNX with "dest open ... Failure"; a rename
+    # replaces the directory entry instead and is safe even while the old binary still runs.
+    ssh "${OPTS[@]}" "root@$HOST" 'mkdir -p /tmp/aion/.incoming'
+    scp "${OPTS[@]}" "${files[@]}" "root@$HOST:/tmp/aion/.incoming/"
+    names=()
+    for f in "${files[@]}"; do names+=("$(basename "$f")"); done
+    ssh "${OPTS[@]}" "root@$HOST" "cd /tmp/aion/.incoming && chmod +x ${names[*]} && mv -f ${names[*]} /tmp/aion/"
     echo "qnx_ssh: deployed ${#files[@]} file(s) to $HOST:/tmp/aion"
     ;;
   run)

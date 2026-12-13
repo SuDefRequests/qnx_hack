@@ -15,8 +15,18 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-# Running executables cannot be overwritten on QNX: stop them before deploying.
-scripts/qnx_ssh.sh run 'slay -f aion_bridge aion_supervisor >/dev/null 2>&1; sleep 0.3; true'
+# Running executables cannot be overwritten on QNX: stop them and wait until they have exited
+# before deploying (a fixed short sleep once lost this race during E08). SIGTERM first, SIGKILL
+# after 2 s; fail if they are still there after 4 s.
+scripts/qnx_ssh.sh run 'slay -f aion_bridge aion_supervisor >/dev/null 2>&1
+i=0
+while pidin -f n | grep -q -e aion_bridge -e aion_supervisor; do
+  i=$((i+1))
+  if [ $i -eq 20 ]; then slay -f -s KILL aion_bridge aion_supervisor >/dev/null 2>&1; fi
+  if [ $i -ge 40 ]; then echo "qnx_start: aion_bridge/aion_supervisor did not exit" >&2; exit 1; fi
+  sleep 0.1
+done
+true'
 if [ "$DEPLOY" = 1 ]; then scripts/qnx_ssh.sh deploy build/aion_supervisor build/aion_bridge; fi
 scripts/qnx_ssh.sh run "cd /tmp/aion
 slay -f aion_bridge aion_supervisor >/dev/null 2>&1; sleep 0.3
