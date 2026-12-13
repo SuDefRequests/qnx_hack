@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -b",
     "preview": "vite preview",
     "dev:live": "vite --mode live",
     "build:live": "tsc -b && vite build --mode live"

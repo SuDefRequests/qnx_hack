@@ -1,6 +1,6 @@
 # AION progress
 
-Branch `feat/studio-dev`. Updated 2026-12-13, 21:40 IST.
+Branch `feat/studio-dev`. Updated 2026-12-13, 23:30 IST.
 
 ## Completed
 
@@ -40,6 +40,8 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:40 IST.
 | Host API against the real QNX guest | **pass** (see Step 3) |
 | `npm test`: host now asserts `scenarioId` and the "+ live fault" relabel | **pass** (43 total with engine) |
 | Studio `tsc -b` + `vite build`, live and local modes driven in Chrome | **pass** (see Step 4). Lint: 11 warnings; 7 were already there; 3 new are set-state-in-effect in the Digital Twin's live follow, 1 is fast-refresh on the provider. |
+| `npm test`: Studio, 6 tests (`client.test.ts`): run-id display, runtime mapping, host error → `ApiError` (incl. unreachable host), `waitForRun` waits for the stored run *and* the free slot, lost run → 409, local workspace labelled SIMULATED with the fault → fork flow. Root `npm test` / `npm run typecheck` now include Studio. | **pass** (49 total) |
+| E01–E07 trial runs with `npm run experiments` against the QNX guest (build `qnx800-x86_64-c8d09acc6b-dirty`) | **all pass** (trial only; official results pending, see Step 5) |
 
 **QNX target and first native execution** ([evidence](evidence/2026-12-13-first-qnx-run.md))
 - QNX SDP 8.0 (Build 141) is installed at `D:\QNXHACKS`. The q++ / GCC 12.2.0 `gcc_ntox86_64` toolchain works.
@@ -128,10 +130,34 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:40 IST.
 - Host run ids are shown in short form (`160321-5fca`); the full id is kept in data and URLs.
 - **Checked live in Chrome against QNX:** boot from an empty store recorded the demo set on QNX. A real-time LiDAR run in the twin was revoked at 205 (mask `01011011`, target 0). A motor fault was injected mid-run. Replay on QNX gave 493/493. The experiment ran on QNX with 0 violations, shadow mismatches or link errors. No console errors. Local mode was also checked: everything labelled SIMULATED, no errors.
 
+**Step 5: experiments (tooling done; official results pending)** ([method](../benchmarks/README.md))
+- `runtime/bench/policy_bench.cpp` (`policy_bench`, E06): native QNX client of `aion_supervisor`.
+  - Checks the spec hash, then sends fresh-input STEP requests under a 20 ms `TimerTimeout`, discarding warm-up.
+  - Validates every reply (mask, target, status). Timeouts, errors and wrong replies are counted separately.
+  - Reports nearest-rank percentiles and deadline misses (OK reply with RTT > budget), and writes a raw CSV.
+  - Built by `scripts/build_qnx.bat`.
+- `npm run experiments` (`host/src/cli/experiments.ts`): E01–E07 against the guest.
+  - Expected revocation ticks are computed from the spec's max ages, not hard-coded.
+  - Writes `summary.json`/`summary.md` with an environment block (guest uname, build, spec hash, host CPU, hypervisor, vCPUs, load), plus per-tick traces and raw E06 samples.
+- `npm run experiments:e08` (`scripts/e08_reproduce.sh`): E08. Fresh `git clone --no-local` → `npm ci` → `compile:spec` and a check that `generated/` is unchanged → tests → QNX build → deploy → `policy_tests` → E02. Compares the (tick, mask, target, reason, x, v) tuples with the reference run. Records binary sha256s. Deletes nothing.
+- **Bug found by E07 and fixed in `aion_bridge`:** a host that died without its FIN/RST reaching the guest (VMware NAT) left the single-client bridge blocked in `recv`, and every later connection hung.
+  - The bridge now polls the listening socket too; a waiting newer client replaces the old one ("newest connection wins", `contracts/wire.md`).
+  - `SO_KEEPALIVE` is set on client sockets.
+  - Verified on the guest: client A was closed with "newer client waiting; closing this one" and client B was served.
+- Trial results on the guest (build `c8d09acc6b-dirty`, not yet the official record):
+  - E01: mask 255 on 396/396 ticks.
+  - E02: LiDAR revoked at 205 (= 200 + 5), IMU at 203.
+  - E03: motor at 200, planner at 202.
+  - E04: replay 0/493 on QNX and 0/493 on the host model.
+  - E05: at tick 412 the fork is at 6000 mm vs the parent's 4728 mm; stop 1900 → 500 ms.
+  - E06: 10,000 / 10,000 / 3,000 samples, with 0 timeouts, errors, wrong replies or deadline misses.
+  - E07: supervisor kill → 251 error ticks, all with target 0, then recovery; bridge kill and host close → FAILED, with the plant frozen.
+
 ## Not done yet
 
-- **Studio automated tests:** the Studio has no unit tests yet (`vitest --passWithNoTests`). The live checks above used a throwaway browser script that is not in the repo. Next: add client/loader tests with a fake host.
-- **Steps 5–6:** experiments E01–E08, benchmarks, LICENSE (team to confirm Apache-2.0), README, video, Devpost.
+- **Step 5 record:** commit the tooling, rebuild from the clean commit, run E01–E07 into `benchmarks/results/2026-12-13/`, run E08 against it, and write the evidence page.
+- **Step 6:** LICENSE (team to confirm Apache-2.0), README, video, Devpost.
+- The live browser checks in Step 4 used a throwaway script that is not in the repo. The Studio unit tests cover the client and loader, but not the views.
 
 ## Blockers
 
@@ -147,8 +173,9 @@ Branch `feat/studio-dev`. Updated 2026-12-13, 21:40 IST.
 
 - Verified: port 7070 on the guest is reachable from the host over VMware NAT.
 - Verified: `name_attach` is permitted in this image (`--secpol` is off by default).
-- Not verified: why MsgSend latency is higher on real-time-paced runs (p50 15–19 µs) than on back-to-back runs (about 4 µs). The guess is guest idle or VM scheduling between 20 ms steps. Measure in E05 before stating any cause.
+- Not verified: why MsgSend latency is higher on real-time-paced runs (p50 15–19 µs) than on back-to-back runs (about 3–4 µs). E06 now measures both natively (`b2b` vs `paced`), so the difference itself is measured. The cause is still unknown: guest idle states and VM vCPU descheduling between 20 ms steps are guesses, and no claim is made.
+- E06 numbers come from a 2-vCPU VM on VMware with Hyper-V present on the host. They are not hard real-time results and are not compared with any other OS.
 
 ## Next task
 
-Step 5: experiments E01–E08 with evidence. That includes E05 (latency under real-time pacing compared with back-to-back runs) and E07 (kill the supervisor or bridge mid-run). Also add Studio client tests.
+Finish Step 5. Commit the tooling, rebuild and deploy the clean commit, run `npm run experiments -- --out benchmarks/results/2026-12-13`, then `npm run experiments:e08 -- benchmarks/results/2026-12-13`. Write `docs/evidence/2026-12-13-experiments.md` from the generated summary.

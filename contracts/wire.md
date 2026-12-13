@@ -7,6 +7,7 @@ These contracts are frozen. Changing any of them needs a version bump and a revi
 - ASCII, one message per line, terminated by `\n`. Lines are at most 4096 bytes.
 - Tokens are separated by single spaces. Values are decimal integers with no leading zeros.
 - There is one connection and one outstanding request at a time.
+- Newest connection wins: when another host connects, the bridge closes the current connection and serves the new one. A host that died without closing its socket (its FIN or RST lost, for example behind NAT) therefore cannot block reconnects. The replaced host sees its link close and fails safe (zero command, run `FAILED`). Client sockets also use TCP keepalive.
 
 | Direction | Line | Notes |
 |---|---|---|

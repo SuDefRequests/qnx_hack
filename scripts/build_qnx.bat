@@ -28,6 +28,7 @@ call :build ipc_smoke        runtime\smoke\ipc_smoke.cpp
 call :build policy_tests     generated\generated_tests.cpp -Igenerated
 if exist runtime\supervisor.cpp call :build aion_supervisor runtime\supervisor.cpp -Igenerated -Iruntime\include
 if exist runtime\bridge.cpp     call :build aion_bridge     runtime\bridge.cpp -Igenerated -Iruntime\include -Ibuild -lsocket
+if exist runtime\bench\policy_bench.cpp call :build policy_bench runtime\bench\policy_bench.cpp -Igenerated -Iruntime\include
 
 q++ -V 2>&1 | findstr /C:"(default)" > build\toolchain.txt
 echo build_qnx: toolchain %QNX_HOST%

@@ -16,6 +16,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
 #include <pthread.h>
 #include <sched.h>
 #include <unistd.h>
@@ -275,12 +276,24 @@ std::string handle_line(char* line, Supervisor& sup, Stats& stats) {
     return buf;
 }
 
-void serve_client(int fd, Supervisor& sup) {
+// Serves one host until it disconnects or a newer host connects on `lfd`. Newest client wins:
+// a host that died without closing its socket (its FIN/RST lost, e.g. behind NAT) would
+// otherwise block every reconnect. The replaced host sees its link close and fails safe.
+void serve_client(int fd, int lfd, Supervisor& sup) {
     Stats stats;
     char buf[MAX_LINE + 1];
     size_t len = 0;
     bool open = true;
     while (open && !g_stop) {
+        pollfd pfd[2] = {{fd, POLLIN, 0}, {lfd, POLLIN, 0}};
+        if (poll(pfd, 2, -1) < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if ((pfd[1].revents & POLLIN) && !(pfd[0].revents & (POLLIN | POLLHUP | POLLERR))) {
+            std::printf("aion_bridge: newer client waiting; closing this one\n");
+            break;
+        }
         const ssize_t n = recv(fd, buf + len, MAX_LINE - len, 0);
         if (n < 0) {
             if (errno == EINTR) continue;
@@ -377,11 +390,12 @@ int main(int argc, char** argv) {
             break;
         }
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+        setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &one, sizeof(one));
         char ip[INET_ADDRSTRLEN] = "?";
         inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof(ip));
         std::printf("aion_bridge: client %s connected\n", ip);
         std::fflush(stdout);
-        serve_client(fd, sup);
+        serve_client(fd, lfd, sup);
         ::close(fd);
     }
     ::close(lfd);

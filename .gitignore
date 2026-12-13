@@ -34,3 +34,6 @@ runs/
 .DS_Store
 Thumbs.db
 *.log
+
+# E08 fresh-checkout reproductions (scripts/e08_reproduce.sh)
+.e08/
