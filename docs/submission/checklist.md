@@ -19,7 +19,7 @@ After the deadline the submission cannot be changed. A draft can be saved and ed
 | 7 | Build and run instructions name the QNX version, the target (hardware or QEMU) and the toolchain | Done: README "Build and run environment" (QNX SDP 8.0 / QNX 8.0.0; x86_64 VMware image from `mkqnximage`, QEMU not tested; q++ GCC 12.2.0 `gcc_ntox86_64`) |
 | 8 | Text description of features and functionality | Draft in [devpost.md](devpost.md) |
 | 9 | Evidence of QNX use, with files, functions, output or video named so reviewers can verify | Done: README and [devpost.md](devpost.md), "Where QNX is used" |
-| 10 | Video under 3 minutes, public on YouTube, shows the project working on the device it was built for | **Not recorded.** Show the QNX guest (SSH: `pidin`, `policy_tests`) in frame. See [video-script.md](video-script.md) |
+| 10 | Video under 3 minutes, public on YouTube, shows the project working on the device it was built for | Recorded and narrated: 2:50, live against the QNX guest (`pidin` and `policy_tests` on screen). **Upload as Public** with [youtube.md](youtube.md) |
 | 11 | No third-party trademarks or copyrighted music without permission | Use no music, or royalty-free music we have rights to. The twins are procedural; no third-party logos |
 | 12 | All materials in English | Yes |
 | 13 | Created during the submission period (2 Nov to 15 Dec 2026) | Yes: the first commit is 2026-12-13. Say so in the description |
@@ -48,5 +48,5 @@ After the deadline the submission cannot be changed. A draft can be saved and ed
 2. ~~devpost.md: the impact case, built-in-period statement, dependency list~~ (done).
 3. ~~Rerun the experiments on the 1.1.0 build and write the fleet evidence~~ (done: 13/13).
 4. ~~Codelab~~ (done).
-5. Take screenshots and record the video; upload it to YouTube as **Public**.
+5. ~~Record the video~~ (done: `demo/AION-demo-with-voiceover.mp4`, 2:50, ElevenLabs narration, no music). Upload it to YouTube as **Public** using [youtube.md](youtube.md).
 6. The Representative fills in the Devpost form (save a draft early to see every question) and submits before the internal target.

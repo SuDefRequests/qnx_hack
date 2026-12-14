@@ -137,5 +137,5 @@ Built during the submission period: the first commit is dated 13 Dec 2026 (IST).
 
 ## Media
 
-- Video: *link to be added after recording* (see [video-script.md](video-script.md)).
+- Video: the YouTube link (upload `demo/AION-demo-with-voiceover.mp4` as Public; title, description and chapters in [youtube.md](youtube.md)).
 - Screenshots (to be taken from the live session, one per view): Overview, Digital Twin (each of the four machines), Time Debugger, Experiment Lab with an IPC-timeout run.
