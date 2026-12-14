@@ -170,7 +170,7 @@ npm run experiments:e08 -- benchmarks/results/<date>           # E08: fresh clon
 
 Pass criteria are computed before each run from the specification and the ontology inference (detection latency per failure mode, single-failure impact, the compiled command law), then compared with what the QNX guest returned.
 
-Official results from 2026-12-14, build `qnx800-x86_64-a7e87172ed` ([full report](docs/evidence/2026-12-14-ontology-experiments.md), [method](benchmarks/README.md)):
+Official results from 2026-12-14, build `qnx800-x86_64-a7e87172ed` ([full report](docs/evidence/2026-12-14-ontology-experiments.md), [method](benchmarks/README.md)). The rerun on the ontology 1.1.0 build `qnx800-x86_64-0cd230b53c` also passes 13/13, with the same functional results; it is recorded in [docs/evidence/2026-12-14-fleet.md](docs/evidence/2026-12-14-fleet.md), together with the four-machine fleet and the IPC-stall finding:
 
 | Experiment | Result |
 |---|---|
@@ -213,6 +213,8 @@ scripts/          build_qnx.bat, qnx_ssh.sh, qnx_start.sh, e08_reproduce.sh
 benchmarks/       experiment method and results
 docs/             PROGRESS.md and dated evidence
 ```
+
+Codelab: [Client timeouts that really time out on QNX 8.0](docs/codelab/unblock-pulses/README.md) (`_NTO_CHF_UNBLOCK`, `_PULSE_CODE_UNBLOCK`, `MsgError(ETIMEDOUT)`).
 
 Design documents: [docs/ontology.md](docs/ontology.md) (ontology, knowledge graph, MORPHEUS, runtime, CHRONOS), [PRODUCT.md](PRODUCT.md), [DESIGN.md](DESIGN.md) (Studio design system), [DESIGN_new.md](DESIGN_new.md).
 

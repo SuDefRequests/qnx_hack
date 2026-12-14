@@ -1,0 +1,7 @@
+$ cd /tmp/aion && ./policy_bench -n 10000 -w 1000 -o /tmp/aion/e06-b2b.csv
+env sysname=QNX release=8.0.0 machine=x86pc nodename=aion-qnx cpus=2 cycles_per_sec=2304002000
+config count=10000 warmup=1000 delay_us=0 sched=default prio=0 budget_ns=20000000 timeout_ns=20000000
+supervisor pid=16191512 spec=d51a22689b7f
+result samples=10000 timeouts=0 errors=0 wrong_replies=0 deadline_misses=0
+rtt_us n=10000 min=1.539 p50=1.671 p95=18.158 p99=20.381 max=90.240 mean=3.553
+eval_us n=10000 min=0.014 p50=0.016 p95=0.018 p99=0.030 max=0.164 mean=0.016

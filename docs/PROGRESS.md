@@ -243,7 +243,15 @@ Studio (2026-12-14):
   - quadcopter GPS latency 3±2 ticks: no revocation, because the lag stays within the GPS max age.
   - No console errors on any of the six views for any of the four machines.
 
-Not done: a rerun of the official experiments on the 1.1.0 build, the evidence write-up, and team review of the STALL/RESUME protocol addition.
+Rerun and evidence (2026-12-14, clean build `qnx800-x86_64-0cd230b53c`):
+- Policy tests on QNX: 122/122, 431/431, 360/360 and 308/308.
+- Official experiments: 13/13 PASS (`benchmarks/results/2026-12-14-v1.1/`).
+- Fleet evidence and the IPC-stall finding: [docs/evidence/2026-12-14-fleet.md](evidence/2026-12-14-fleet.md).
+- Codelab `docs/codelab/unblock-pulses/`. `stall_demo` was run on the guest: the naive server held its clients for about 501 ms; the fixed server released them with ETIMEDOUT after 20.8–21.4 ms.
+
+Submission package: `docs/submission/` (checklist mapped to the official rules, Devpost draft, video script).
+
+Not done: team review of the STALL/RESUME protocol addition, the video, and the Devpost form.
 
 ## Not done yet
 
