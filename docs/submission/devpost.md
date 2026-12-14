@@ -130,7 +130,8 @@ Built during the submission period: the first commit is dated 13 Dec 2026 (IST).
 
 ## Try it out
 
-- Repository: https://github.com/SuDefRequests/qnx_hack (mirror: https://github.com/knightspan/aion-qnx)
+- Repository: https://github.com/knightspan/aion-qnx
+- Codelab: https://github.com/knightspan/aion-qnx/blob/main/docs/codelab/unblock-pulses/README.md
 - Local mode (no QNX needed): `npm install && npm run dev`, then open http://127.0.0.1:5173. Runs are labelled SIMULATED.
 - Live on QNX: see "Quick start: live on QNX" in the README. QNX SDP 8.0 must be obtained separately under QNX's license; it is not in the repository.
 

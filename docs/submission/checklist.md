@@ -12,7 +12,7 @@ After the deadline the submission cannot be changed. A draft can be saved and ed
 |---|---|---|
 | 1 | Project runs on or targets QNX 8.0 | Done: supervisor, bridge and policy tests run on QNX 8.0.0 x86_64 |
 | 2 | One category selected | Developer Tooling & Host Tools |
-| 3 | Public repo on GitHub, GitLab or Bitbucket | Done: https://github.com/SuDefRequests/qnx_hack is public, default branch `main` |
+| 3 | Public repo on GitHub, GitLab or Bitbucket | Done: https://github.com/knightspan/aion-qnx (the submitted repo) is public, and GitHub detects Apache-2.0. Its default branch is `feat/studio-dev`, kept identical to `main`. The mirror is SuDefRequests/qnx_hack |
 | 4 | Open-source license detectable in the About section | Done: GitHub detects Apache-2.0 |
 | 5 | Repo contains all source, assets and instructions to reproduce | Done, apart from the QNX SDP itself, which may not be redistributed. The README says where to get it |
 | 6 | Repo shows that it genuinely builds for or runs on QNX 8.0, not just names it | Done: `runtime/*.cpp`, `scripts/build_qnx.bat` (q++), `docs/evidence/`, `benchmarks/results/` |
@@ -39,7 +39,7 @@ After the deadline the submission cannot be changed. A draft can be saved and ed
 ## Bonus prizes (a project can win one Overall prize, one Bonus prize and Community Choice)
 
 - **Best use of QNX-specific technologies.** Automatic for every eligible entry; no form field. Our case rests on native message passing, unblock-pulse handling, priorities, and process isolation, where killing the supervisor still yields a safe stop (E07).
-- **Best Codelab / Tutorial.** Needs the URL of a tutorial written during the submission period that teaches a task on or for QNX 8.0. **Written:** [docs/codelab/unblock-pulses/](../codelab/unblock-pulses/README.md), with real QNX output. After pushing, its GitHub URL goes in the codelab field: `https://github.com/SuDefRequests/qnx_hack/blob/main/docs/codelab/unblock-pulses/README.md`.
+- **Best Codelab / Tutorial.** Needs the URL of a tutorial written during the submission period that teaches a task on or for QNX 8.0. **Written:** [docs/codelab/unblock-pulses/](../codelab/unblock-pulses/README.md), with real QNX output. After pushing, its GitHub URL goes in the codelab field: `https://github.com/knightspan/aion-qnx/blob/main/docs/codelab/unblock-pulses/README.md`.
 - **Community Choice.** Public voting from 15 to 29 Jan 2027.
 
 ## Remaining work, in order
