@@ -211,7 +211,7 @@ Codelab (QNX-specific): "Client timeouts that really time out on QNX 8.0" (docs/
 Add any other tool your team used.
 
 ```
-- Claude Code (Anthropic, Claude Opus models): our main AI pair-programmer. It helped write and refactor the TypeScript engine, the C++ QNX runtime, the React/three.js Studio and the host API; it drafted tests and documentation (README, evidence write-ups, the codelab and this submission); and it scripted the automated demo recording. Every QNX result was produced by building with q++ and running on our QNX 8.0 target; the logs in docs/evidence and benchmarks/results are real output, not generated text.
+- Claude Code (Anthropic): a coding assistant we used to help implement our design, speeding up parts of the code, tests and documentation, and to script the demo recording. The architecture, the ontology design, the QNX approach and all decisions were ours, and every QNX result comes from building with q++ and running on our QNX 8.0 target.
 - ElevenLabs: AI voice for the demo video narration.
 - faster-whisper (open source, run locally): to align the narration with the video chapters.
 ```
