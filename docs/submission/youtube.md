@@ -53,7 +53,7 @@ Results on the QNX 8.0 target
 • 13 / 13 fault experiments pass on QNX
 
 Source (Apache-2.0): https://github.com/knightspan/aion-qnx
-Codelab, handling unblock pulses in a QNX server: https://github.com/knightspan/aion-qnx/blob/main/docs/codelab/unblock-pulses/README.md
+Codelab, client timeouts that really time out on QNX 8.0: https://github.com/knightspan/aion-qnx/blob/main/docs/codelab/unblock-pulses/README.md
 
 Built for the QNX Global Hackathon 2026, category Developer Tooling & Host Tools.
 Environment: QNX SDP 8.0, QNX 8.0.0 x86_64 (VMware image from mkqnximage), q++ (GCC 12.2.0). The QNX SDP itself is not redistributed.
