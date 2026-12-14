@@ -9,6 +9,53 @@ Fitted to the recorded run of 2026-12-14. Its timeline is 2:56, from the end of 
 
 Each clip is sized to end about a second before the next chapter at speed 1.0.
 
+## All chapters in one paste (Eleven Multilingual v2)
+
+Paste the whole block below into Text to Speech in one go. It is 2,296 characters, under the 5,000 limit.
+
+- **Settings:** model Eleven Multilingual v2; speed at the default; stability about 50–60 %.
+- **Breaks:** each chapter ends with a 1.5 s `<break>`, which Multilingual v2 reads. There are only 9 breaks, to avoid the speed glitches ElevenLabs warns about.
+- **AION:** Multilingual v2 does not read phoneme tags. If the voice says "ay-ON", replace `AION` with `Eye-on` in the text.
+
+After generating, the chapter breaks show as 1.5 s silences in the waveform. Cut at each one and slide each piece to its start time:
+
+| # | Start | Chapter | First words |
+|---|---|---|---|
+| 0 | 0:00.0 | Title | "When a sensor…" |
+| 1 | 0:13.7 | Overview | "This is AION Studio…" |
+| 2 | 0:26.4 | Machine Builder | "You describe the machine…" |
+| 3 | 0:46.9 | Compiler | "The Morpheus compiler…" |
+| 4 | 1:01.5 | QNX target | "We build it…" |
+| 5 | 1:11.5 | Digital Twin | "Now a live run…" |
+| 6 | 1:34.6 | Four machines | "The same toolchain…" |
+| 7 | 2:01.8 | Time Debugger | "Every run can be debugged…" |
+| 8 | 2:27.5 | Experiment Lab | "In the Experiment Lab…" |
+| 9 | 2:51.1 | Close | "AION. Compile reality…" |
+
+Played straight through without cuts, the voice gets ahead of the video in the later chapters (the Twin, Debugger and Lab chapters have more screen time than words), so make the cuts.
+
+```
+When a sensor, motor or process fails, a robot must react in a bounded, explainable way. AION, a developer tool for Q-N-X eight, turns that logic into compiled, tested, replayable code. <break time="1.5s" />
+
+This is AION Studio, live on a Q-N-X eight target. The overview shows capabilities, fault-detection delay, the controlled stop, and ticks replayed on Q-N-X. <break time="1.5s" />
+
+You describe the machine once, as a knowledge graph: components, the resources they provide, and the capabilities they enable, all typed by our ontology. Each node shows its rule, interfaces, ontology class and live health. The same graph is one YAML file, the single source of truth. <break time="1.5s" />
+
+The Morpheus compiler validates that graph and generates C plus plus: the safety policy, the command law, reply checks and unit tests, all stamped with a hash of the specification. <break time="1.5s" />
+
+We build it with Q plus plus for Q-N-X eight. Each machine gets its own supervisor and bridge, and the generated tests pass on Q-N-X. <break time="1.5s" />
+
+Now a live run. The physics runs on the host, but every twenty-millisecond decision is made on Q-N-X, over native message passing. The lidar goes stale, and five ticks later, Q-N-X revokes navigation and stops the robot. When fresh data returns, it drives on. <break time="1.5s" />
+
+The same toolchain drives very different hardware. A six-axis arm stops when joint three fails. A field rover stops when its motor-controller link drops. And a quadcopter holds position when GPS is lost. Each machine has its own knowledge graph, its own compiled policy, and its own supervisor on the same Q-N-X target. <break time="1.5s" />
+
+Every run can be debugged after the fact, tick by tick. The causal chain links the root fault to the stop. Chronos explains the loss through the ontology, finds the minimal repair, and forks the run on Q-N-X, to show what an earlier fix would have changed. <break time="1.5s" />
+
+In the Experiment Lab, faults come in families drawn from the ontology. This one stalls the Q-N-X supervisor itself: every message send hits its twenty-millisecond timeout, and the command fails safe to zero. AION then compares the faulted run with an automatic mitigation. <break time="1.5s" />
+
+AION. Compile reality, debug time.
+```
+
 ## Pronunciation
 
 The words are spelled out in the text, so these work on every model:
