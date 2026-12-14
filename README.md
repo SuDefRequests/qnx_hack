@@ -12,7 +12,45 @@ The **MORPHEUS** compiler turns that graph into a C++ safety policy. The policy 
 
 How the layers fit together is described in [docs/ontology.md](docs/ontology.md).
 
-It was built for the QNX Global Hackathon 2026 (Developer Tooling & Host Tools).
+It was built for the QNX Global Hackathon 2026 (Developer Tooling & Host Tools), during the submission period (first commit 13 December 2026, IST).
+
+## Where QNX 8.0 is used
+
+| What | Where | QNX features |
+|---|---|---|
+| Safety supervisor: evaluates the generated policy every 20 ms tick | [`runtime/supervisor.cpp`](runtime/supervisor.cpp) | `name_attach` channel (`_NTO_CHF_UNBLOCK`), `MsgReceive` / `MsgReply` / `MsgError`, `_PULSE_CODE_UNBLOCK` handling, `ClockCycles` timing, `SCHED_FIFO` via `pthread_setschedparam` |
+| Bridge: TCP from the host, native IPC to the supervisor | [`runtime/bridge.cpp`](runtime/bridge.cpp) | `name_open`, `MsgSend` under a 20 ms `TimerTimeout`, STALL/RESUME fault injection (SIGUSR1/2 to the supervisor) |
+| Wire structs shared by both processes | [`runtime/include/protocol.hpp`](runtime/include/protocol.hpp) | Fixed-size messages, `ClockCycles` stamps |
+| IPC benchmark (E06) | [`runtime/bench/policy_bench.cpp`](runtime/bench/policy_bench.cpp) | `MsgSend` round trips, `SCHED_FIFO` client |
+| Generated policy, command law and reply checks | [`generated/capabilities.hpp`](generated/capabilities.hpp), `generated/fleet/<machine>/` | Compiled with q++ into every target |
+| Generated unit tests, run on the target | `generated/generated_tests.cpp` → `policy_tests` | 122/122, 431/431, 360/360 and 308/308 passed on QNX for the four machines |
+| Cross-build: 15 targets | [`scripts/build_qnx.bat`](scripts/build_qnx.bat) | `q++ -Vgcc_ntox86_64` (QNX SDP 8.0) |
+| Deploy and start a supervisor/bridge pair per machine | [`scripts/qnx_start.sh`](scripts/qnx_start.sh), [`scripts/qnx_ssh.sh`](scripts/qnx_ssh.sh) | SSH to the QNX target, `/tmp/aion` |
+| Output recorded on QNX | [`docs/evidence/`](docs/evidence/), [`benchmarks/results/`](benchmarks/results/) | Test logs, experiment runs, IPC timings |
+
+Every run records where its policy decisions came from. Runs answered by the QNX guest are `LIVE_QNX`; everything else is `SIMULATED`.
+
+## Build and run environment
+
+| | Used and tested |
+|---|---|
+| QNX version | QNX SDP 8.0 (QNX Everywhere), target OS QNX 8.0.0 |
+| Target | x86_64 virtual machine image built with the SDP's `mkqnximage --type=vmware`, running in VMware Workstation (2 vCPUs, 2 GB). QEMU and physical boards were not tested |
+| Toolchain | `q++` with GCC 12.2.0, `-Vgcc_ntox86_64 -std=c++17 -D_QNX_SOURCE -O2` (`build/toolchain.txt`) |
+| Host | Windows 11, Node.js 22.18 or later (development used 26.13), Git Bash for the shell scripts |
+
+## Four machines
+
+[`specifications/fleet.yaml`](specifications/fleet.yaml) lists four machines. Each has its own knowledge graph, generated policy and QNX supervisor/bridge pair, and all four run at once on the same QNX guest:
+
+| Machine | Spec | Bridge port | Policy tests on QNX |
+|---|---|---|---|
+| WarehouseBot AMR | [`warehouse_bot.yaml`](specifications/warehouse_bot.yaml) | 7070 | 122/122 |
+| Six-axis arm cell | [`arm_cell.yaml`](specifications/arm_cell.yaml) | 7071 | 431/431 |
+| Field rover (MCU drive) | [`field_rover.yaml`](specifications/field_rover.yaml) | 7072 | 360/360 |
+| Inspection quadcopter | [`quadcopter.yaml`](specifications/quadcopter.yaml) | 7073 | 308/308 |
+
+Studio switches between them from the sidebar. Each one has a three.js digital twin whose colours and motion come from the recorded QNX decisions.
 
 ## What works
 
@@ -112,11 +150,12 @@ You need:
 Then run:
 
 ```bash
-npm run compile:spec                         # knowledge graph → generated/, ontology → ontology/aion-core.jsonld (committed; regenerate after edits)
-scripts\build_qnx.bat                        # q++: aion_supervisor, aion_bridge, policy_tests, policy_bench
-bash scripts/qnx_start.sh --deploy           # copy to /tmp/aion on the target, start supervisor and bridge
+npm run compile:spec                         # knowledge graphs → generated/ and generated/fleet/<machine>/, ontology → JSON-LD (committed; regenerate after edits)
+scripts\build_qnx.bat                        # q++: 15 targets, i.e. supervisor, bridge and policy_tests per machine, plus policy_bench
+bash scripts/qnx_start.sh --deploy           # copy to the target and start one supervisor/bridge pair per machine (ports 7070–7073)
 bash scripts/qnx_ssh.sh deploy build/policy_tests && bash scripts/qnx_ssh.sh run /tmp/aion/policy_tests
-npm run serve                                # host API on http://127.0.0.1:8000
+bash scripts/qnx_ssh.sh run /tmp/aion/fleet/arm_cell/policy_tests   # another machine's tests (deployed by qnx_start.sh --deploy)
+npm run serve                                # host API on http://127.0.0.1:8000, one QNX link per machine
 npm run dev:live                             # Studio against the host API
 ```
 
