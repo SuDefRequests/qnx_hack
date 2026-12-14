@@ -6,7 +6,7 @@
 // mask and the gated speed target. It is stateless per request, so
 // recorded inputs can be replayed against it.
 //
-//   aion_supervisor [-p <priority>] [-v]
+//   aion_supervisor [-n channel_name] [-p <priority>] [-v]
 //     -p  run the receive thread SCHED_FIFO at <priority>. Client priority
 //         is still inherited per message by QNX message-driven priority
 //         inheritance.
@@ -33,6 +33,15 @@ using namespace aion::proto;
 volatile sig_atomic_t g_stop = 0;
 void on_signal(int) { g_stop = 1; }
 
+// Fault injection (aion_bridge -F sends SIGUSR1 / SIGUSR2): while stalled the supervisor
+// withholds its STEP replies. The bridge's TimerTimeout then expires; because name_attach
+// channels have _NTO_CHF_UNBLOCK, the kernel does not unblock the bridge itself but sends
+// this process an _PULSE_CODE_UNBLOCK pulse, which is answered with MsgError(ETIMEDOUT).
+// That is the bounded-timeout handshake a slow QNX server owes its clients. (A SIGSTOPped
+// server cannot answer the pulse, and its client stays REPLY-blocked: see contracts/wire.md.)
+volatile sig_atomic_t g_stall = 0;
+void on_stall(int sig) { g_stall = sig == SIGUSR1 ? 1 : 0; }
+
 union Inbox {
     struct _pulse pulse;
     uint16_t type;
@@ -41,7 +50,21 @@ union Inbox {
 };
 
 struct Stats {
-    uint64_t steps = 0, rejected = 0, reply_failures = 0, fallback = 0;
+    uint64_t steps = 0, rejected = 0, reply_failures = 0, fallback = 0, withheld = 0;
+};
+
+// Receive ids whose STEP reply is being withheld while stalled.
+struct Withheld {
+    int ids[16];
+    unsigned n = 0;
+    bool take(int rcvid) {
+        for (unsigned i = 0; i < n; ++i)
+            if (ids[i] == rcvid) {
+                ids[i] = ids[--n];
+                return true;
+            }
+        return false;
+    }
 };
 
 StepReply evaluate_step(const StepRequest& req) {
@@ -78,11 +101,13 @@ void set_priority(int priority) {
 int main(int argc, char** argv) {
     int priority = -1;
     bool verbose = false;
-    for (int opt; (opt = getopt(argc, argv, "p:v")) != -1;) {
+    const char* name = SUPERVISOR_NAME;
+    for (int opt; (opt = getopt(argc, argv, "n:p:v")) != -1;) {
         if (opt == 'p') priority = std::atoi(optarg);
+        else if (opt == 'n') name = optarg;
         else if (opt == 'v') verbose = true;
         else {
-            std::fprintf(stderr, "usage: %s [-p priority] [-v]\n", argv[0]);
+            std::fprintf(stderr, "usage: %s [-n channel_name] [-p priority] [-v]\n", argv[0]);
             return 2;
         }
     }
@@ -91,20 +116,28 @@ int main(int argc, char** argv) {
     sa.sa_handler = on_signal;
     sigaction(SIGINT, &sa, nullptr);
     sigaction(SIGTERM, &sa, nullptr);
+    struct sigaction st {};
+    st.sa_handler = on_stall;
+    sigaction(SIGUSR1, &st, nullptr);
+    sigaction(SIGUSR2, &st, nullptr);
 
     if (priority > 0) set_priority(priority);
 
-    name_attach_t* attach = name_attach(nullptr, SUPERVISOR_NAME, 0);
+    name_attach_t* attach = name_attach(nullptr, name, 0);
     if (!attach) {
         std::perror("aion_supervisor: name_attach");
         return 1;
     }
     std::printf("aion_supervisor: pid %d attached %s chid %d, machine %s, spec %.12s, %u nodes\n", getpid(),
-                SUPERVISOR_NAME, attach->chid, aion::MACHINE, aion::SPEC_HASH, aion::NNODE);
+                name, attach->chid, aion::MACHINE, aion::SPEC_HASH, aion::NNODE);
     std::fflush(stdout);
 
     Stats stats;
+    Withheld withheld;
     while (!g_stop) {
+        if (!g_stall) {  // stall ended: release anything still withheld
+            while (withheld.n > 0) MsgError(withheld.ids[--withheld.n], ETIMEDOUT);
+        }
         Inbox msg{};
         _msg_info info{};
         const int rcvid = MsgReceive(attach->chid, &msg, sizeof(msg), &info);
@@ -115,6 +148,9 @@ int main(int argc, char** argv) {
         }
         if (rcvid == 0) {  // pulse
             if (msg.pulse.code == _PULSE_CODE_DISCONNECT) ConnectDetach(msg.pulse.scoid);
+            // A client's timeout expired while its reply was withheld: release it now.
+            if (msg.pulse.code == _PULSE_CODE_UNBLOCK && withheld.take(msg.pulse.value.sival_int))
+                MsgError(msg.pulse.value.sival_int, ETIMEDOUT);
             continue;
         }
         if (msg.type == _IO_CONNECT) {  // name_open() handshake
@@ -147,6 +183,13 @@ int main(int argc, char** argv) {
             continue;
         }
 
+        if (g_stall) {
+            if (withheld.n == sizeof(withheld.ids) / sizeof(withheld.ids[0])) MsgError(withheld.ids[--withheld.n], ETIMEDOUT);
+            withheld.ids[withheld.n++] = rcvid;
+            ++stats.withheld;
+            continue;
+        }
+
         const StepReply out = evaluate_step(msg.step);
         ++stats.steps;
         if (out.reason != aion::REASON_NOMINAL) ++stats.fallback;  // zero or capped command
@@ -162,8 +205,9 @@ int main(int argc, char** argv) {
     }
 
     name_detach(attach, 0);
-    std::printf("aion_supervisor: stopped; steps %llu fallback %llu rejected %llu reply_failures %llu\n",
+    std::printf("aion_supervisor: stopped; steps %llu fallback %llu rejected %llu reply_failures %llu withheld %llu\n",
                 static_cast<unsigned long long>(stats.steps), static_cast<unsigned long long>(stats.fallback),
-                static_cast<unsigned long long>(stats.rejected), static_cast<unsigned long long>(stats.reply_failures));
+                static_cast<unsigned long long>(stats.rejected), static_cast<unsigned long long>(stats.reply_failures),
+                static_cast<unsigned long long>(stats.withheld));
     return 0;
 }

@@ -1,0 +1,221 @@
+{
+  "@context": {
+    "aion": "urn:aion:ontology:core:",
+    "m": "urn:aion:machine:quadcopter:"
+  },
+  "@id": "urn:aion:machine:quadcopter",
+  "aion:conformsTo": {
+    "@id": "urn:aion:ontology:core"
+  },
+  "aion:ontologyVersion": "1.1.0",
+  "aion:specHash": "3f9658b1dfff5e541d5faa89a577f5667fe34811137cf0d6d0bc74d64648f339",
+  "aion:stepMs": 20,
+  "@graph": [
+    {
+      "@id": "m:barometer",
+      "@type": "aion:Sensor",
+      "aion:max_age_ticks": 5
+    },
+    {
+      "@id": "m:battery",
+      "@type": "aion:Battery",
+      "aion:max_age_ticks": 10,
+      "aion:label": "Flight battery",
+      "aion:provides": [
+        {
+          "@id": "m:esc_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:camera",
+      "@type": "aion:Camera",
+      "aion:max_age_ticks": 5,
+      "aion:label": "Gimbal inspection camera"
+    },
+    {
+      "@id": "m:flight_controller",
+      "@type": "aion:Controller",
+      "aion:max_age_ticks": 2
+    },
+    {
+      "@id": "m:gps",
+      "@type": "aion:PositioningSensor",
+      "aion:max_age_ticks": 10
+    },
+    {
+      "@id": "m:imu",
+      "@type": "aion:InertialSensor",
+      "aion:max_age_ticks": 2
+    },
+    {
+      "@id": "m:mission_planner",
+      "@type": "aion:Planner",
+      "aion:max_age_ticks": 3
+    },
+    {
+      "@id": "m:rotor_1",
+      "@type": "aion:Rotor",
+      "aion:max_age_ticks": 2,
+      "aion:label": "Front-left rotor and ESC",
+      "aion:consumes": [
+        {
+          "@id": "m:esc_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:rotor_2",
+      "@type": "aion:Rotor",
+      "aion:max_age_ticks": 2,
+      "aion:label": "Front-right rotor and ESC",
+      "aion:consumes": [
+        {
+          "@id": "m:esc_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:rotor_3",
+      "@type": "aion:Rotor",
+      "aion:max_age_ticks": 2,
+      "aion:label": "Rear-right rotor and ESC",
+      "aion:consumes": [
+        {
+          "@id": "m:esc_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:rotor_4",
+      "@type": "aion:Rotor",
+      "aion:max_age_ticks": 2,
+      "aion:label": "Rear-left rotor and ESC",
+      "aion:consumes": [
+        {
+          "@id": "m:esc_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:esc_power",
+      "@type": "aion:ElectricalPower"
+    },
+    {
+      "@id": "m:altitude_estimation",
+      "@type": "aion:Capability",
+      "aion:requires_any": [
+        {
+          "@id": "m:barometer"
+        },
+        {
+          "@id": "m:gps"
+        }
+      ]
+    },
+    {
+      "@id": "m:attitude_estimation",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:flight_controller"
+        },
+        {
+          "@id": "m:imu"
+        }
+      ]
+    },
+    {
+      "@id": "m:imaging",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:camera"
+        }
+      ]
+    },
+    {
+      "@id": "m:mission_flight",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:imaging"
+        },
+        {
+          "@id": "m:mission_planner"
+        },
+        {
+          "@id": "m:position_hold"
+        },
+        {
+          "@id": "m:stable_flight"
+        }
+      ]
+    },
+    {
+      "@id": "m:position_hold",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:gps"
+        }
+      ]
+    },
+    {
+      "@id": "m:propulsion",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:rotor_1"
+        },
+        {
+          "@id": "m:rotor_2"
+        },
+        {
+          "@id": "m:rotor_3"
+        },
+        {
+          "@id": "m:rotor_4"
+        }
+      ]
+    },
+    {
+      "@id": "m:stable_flight",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:altitude_estimation"
+        },
+        {
+          "@id": "m:attitude_estimation"
+        },
+        {
+          "@id": "m:propulsion"
+        }
+      ]
+    },
+    {
+      "@id": "m:control",
+      "@type": "aion:ControlLaw",
+      "aion:gate": {
+        "@id": "m:mission_flight"
+      },
+      "aion:onLoss": {
+        "@id": "aion:hold_position"
+      },
+      "aion:maxSpeedMmS": 800,
+      "aion:ipcTimeoutMs": 20,
+      "aion:degraded": [
+        {
+          "aion:whenLost": {
+            "@id": "m:stable_flight"
+          },
+          "aion:action": {
+            "@id": "aion:emergency_land"
+          },
+          "aion:speed_limit_mm_s": 0
+        }
+      ]
+    }
+  ]
+}

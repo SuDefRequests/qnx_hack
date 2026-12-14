@@ -1,0 +1,657 @@
+{
+  "schema_version": 2,
+  "spec_hash": "3f9658b1dfff5e541d5faa89a577f5667fe34811137cf0d6d0bc74d64648f339",
+  "ontology": {
+    "ref": "aion-core@1",
+    "version": "1.1.0",
+    "hash": "0c7e807f0a9b2b2f501c339dd5e24d3c639e4aa2e186f6dc1315bbe2820c424c"
+  },
+  "nodes": [
+    {
+      "id": "barometer",
+      "label": "barometer",
+      "kind": "component",
+      "index": 0,
+      "classes": [
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "battery",
+      "label": "battery",
+      "kind": "component",
+      "index": 1,
+      "classes": [
+        "Battery",
+        "PowerSource",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "power",
+      "maxAgeTicks": 10
+    },
+    {
+      "id": "camera",
+      "label": "camera",
+      "kind": "component",
+      "index": 2,
+      "classes": [
+        "Camera",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "flight_controller",
+      "label": "flight_controller",
+      "kind": "component",
+      "index": 3,
+      "classes": [
+        "Controller",
+        "Service",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "service",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "gps",
+      "label": "gps",
+      "kind": "component",
+      "index": 4,
+      "classes": [
+        "PositioningSensor",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 10
+    },
+    {
+      "id": "imu",
+      "label": "imu",
+      "kind": "component",
+      "index": 5,
+      "classes": [
+        "InertialSensor",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "mission_planner",
+      "label": "mission_planner",
+      "kind": "component",
+      "index": 6,
+      "classes": [
+        "Planner",
+        "Service",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "service",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "rotor_1",
+      "label": "rotor_1",
+      "kind": "component",
+      "index": 7,
+      "classes": [
+        "Rotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "rotor_2",
+      "label": "rotor_2",
+      "kind": "component",
+      "index": 8,
+      "classes": [
+        "Rotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "rotor_3",
+      "label": "rotor_3",
+      "kind": "component",
+      "index": 9,
+      "classes": [
+        "Rotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "rotor_4",
+      "label": "rotor_4",
+      "kind": "component",
+      "index": 10,
+      "classes": [
+        "Rotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "esc_power",
+      "label": "esc_power",
+      "kind": "resource",
+      "index": 11,
+      "classes": [
+        "ElectricalPower",
+        "Resource",
+        "Entity"
+      ]
+    },
+    {
+      "id": "altitude_estimation",
+      "label": "altitude_estimation",
+      "kind": "capability",
+      "index": 12,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "imaging",
+      "label": "imaging",
+      "kind": "capability",
+      "index": 13,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "attitude_estimation",
+      "label": "attitude_estimation",
+      "kind": "capability",
+      "index": 14,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "position_hold",
+      "label": "position_hold",
+      "kind": "capability",
+      "index": 15,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "propulsion",
+      "label": "propulsion",
+      "kind": "capability",
+      "index": 16,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "stable_flight",
+      "label": "stable_flight",
+      "kind": "capability",
+      "index": 17,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "mission_flight",
+      "label": "mission_flight",
+      "kind": "capability",
+      "index": 18,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "battery->esc_power:provides",
+      "source": "battery",
+      "target": "esc_power",
+      "relation": "provides",
+      "combine": "any"
+    },
+    {
+      "id": "barometer->altitude_estimation:requires_any",
+      "source": "barometer",
+      "target": "altitude_estimation",
+      "relation": "requires_any",
+      "combine": "any"
+    },
+    {
+      "id": "gps->altitude_estimation:requires_any",
+      "source": "gps",
+      "target": "altitude_estimation",
+      "relation": "requires_any",
+      "combine": "any"
+    },
+    {
+      "id": "camera->imaging:requires_all",
+      "source": "camera",
+      "target": "imaging",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "flight_controller->attitude_estimation:requires_all",
+      "source": "flight_controller",
+      "target": "attitude_estimation",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "imu->attitude_estimation:requires_all",
+      "source": "imu",
+      "target": "attitude_estimation",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "gps->position_hold:requires_all",
+      "source": "gps",
+      "target": "position_hold",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "esc_power->rotor_1:consumes",
+      "source": "esc_power",
+      "target": "rotor_1",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "esc_power->rotor_2:consumes",
+      "source": "esc_power",
+      "target": "rotor_2",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "esc_power->rotor_3:consumes",
+      "source": "esc_power",
+      "target": "rotor_3",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "esc_power->rotor_4:consumes",
+      "source": "esc_power",
+      "target": "rotor_4",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "rotor_1->propulsion:requires_all",
+      "source": "rotor_1",
+      "target": "propulsion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "rotor_2->propulsion:requires_all",
+      "source": "rotor_2",
+      "target": "propulsion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "rotor_3->propulsion:requires_all",
+      "source": "rotor_3",
+      "target": "propulsion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "rotor_4->propulsion:requires_all",
+      "source": "rotor_4",
+      "target": "propulsion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "altitude_estimation->stable_flight:requires_all",
+      "source": "altitude_estimation",
+      "target": "stable_flight",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "attitude_estimation->stable_flight:requires_all",
+      "source": "attitude_estimation",
+      "target": "stable_flight",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "propulsion->stable_flight:requires_all",
+      "source": "propulsion",
+      "target": "stable_flight",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "imaging->mission_flight:requires_all",
+      "source": "imaging",
+      "target": "mission_flight",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "mission_planner->mission_flight:requires_all",
+      "source": "mission_planner",
+      "target": "mission_flight",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "position_hold->mission_flight:requires_all",
+      "source": "position_hold",
+      "target": "mission_flight",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "stable_flight->mission_flight:requires_all",
+      "source": "stable_flight",
+      "target": "mission_flight",
+      "relation": "requires_all",
+      "combine": "all"
+    }
+  ],
+  "evaluation_order": [
+    "barometer",
+    "battery",
+    "camera",
+    "esc_power",
+    "flight_controller",
+    "gps",
+    "altitude_estimation",
+    "imaging",
+    "imu",
+    "attitude_estimation",
+    "mission_planner",
+    "position_hold",
+    "rotor_1",
+    "rotor_2",
+    "rotor_3",
+    "rotor_4",
+    "propulsion",
+    "stable_flight",
+    "mission_flight"
+  ],
+  "plan": [
+    {
+      "node": "barometer",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "battery",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "camera",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "esc_power",
+      "observed": false,
+      "groups": [
+        {
+          "property": "provides",
+          "combine": "any",
+          "inputs": [
+            "battery"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "flight_controller",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "gps",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "altitude_estimation",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_any",
+          "combine": "any",
+          "inputs": [
+            "barometer",
+            "gps"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "imaging",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "camera"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "imu",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "attitude_estimation",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "flight_controller",
+            "imu"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "mission_planner",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "position_hold",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "gps"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "rotor_1",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "esc_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "rotor_2",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "esc_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "rotor_3",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "esc_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "rotor_4",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "esc_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "propulsion",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "rotor_1",
+            "rotor_2",
+            "rotor_3",
+            "rotor_4"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "stable_flight",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "altitude_estimation",
+            "attitude_estimation",
+            "propulsion"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "mission_flight",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "imaging",
+            "mission_planner",
+            "position_hold",
+            "stable_flight"
+          ]
+        }
+      ]
+    }
+  ],
+  "command_law": {
+    "gate": "mission_flight",
+    "maxSpeedMmS": 800,
+    "nominalReason": 0,
+    "onLoss": {
+      "action": "hold_position",
+      "reason": 3
+    },
+    "degraded": [
+      {
+        "whenLost": "stable_flight",
+        "action": "emergency_land",
+        "reason": 4,
+        "limitMmS": 0,
+        "zero": true
+      }
+    ],
+    "reasons": {
+      "0": "nominal",
+      "1": "zero_velocity_target",
+      "2": "speed_limit",
+      "3": "hold_position",
+      "4": "emergency_land",
+      "5": "protective_stop"
+    }
+  },
+  "limits": {
+    "max_components": 32,
+    "max_nodes": 64,
+    "max_speed_mm_s": 800,
+    "ipc_timeout_ms": 20
+  }
+}

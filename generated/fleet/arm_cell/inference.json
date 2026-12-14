@@ -1,0 +1,1200 @@
+{
+  "spec_hash": "93c7f0ca1517261b06ffdfb95919f0963b86102774cc1cb2d37536a4d4f1f6f5",
+  "types": {
+    "ft_sensor": [
+      "ForceSensor",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "gripper": [
+      "Gripper",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "j1": [
+      "JointMotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "j2": [
+      "JointMotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "j3": [
+      "JointMotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "j4": [
+      "JointMotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "j5": [
+      "JointMotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "j6": [
+      "JointMotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "joint_encoders": [
+      "Encoder",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "light_curtain": [
+      "LightCurtain",
+      "SafetyDevice",
+      "Component",
+      "Entity"
+    ],
+    "motion_planner": [
+      "Planner",
+      "Service",
+      "Component",
+      "Entity"
+    ],
+    "robot_controller": [
+      "Controller",
+      "Service",
+      "Component",
+      "Entity"
+    ],
+    "servo_drive": [
+      "PowerSource",
+      "Component",
+      "Entity"
+    ],
+    "wrist_camera": [
+      "Camera",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "servo_power": [
+      "ElectricalPower",
+      "Resource",
+      "Entity"
+    ],
+    "arm_motion": [
+      "Capability",
+      "Entity"
+    ],
+    "contact_sensing": [
+      "Capability",
+      "Entity"
+    ],
+    "grasping": [
+      "Capability",
+      "Entity"
+    ],
+    "joint_feedback": [
+      "Capability",
+      "Entity"
+    ],
+    "pick_and_place": [
+      "Capability",
+      "Entity"
+    ],
+    "safeguarding": [
+      "Capability",
+      "Entity"
+    ],
+    "vision": [
+      "Capability",
+      "Entity"
+    ]
+  },
+  "triples": [
+    {
+      "s": "arm_motion",
+      "p": "requires_all",
+      "o": "j1",
+      "inferred": false
+    },
+    {
+      "s": "arm_motion",
+      "p": "requires_all",
+      "o": "j2",
+      "inferred": false
+    },
+    {
+      "s": "arm_motion",
+      "p": "requires_all",
+      "o": "j3",
+      "inferred": false
+    },
+    {
+      "s": "arm_motion",
+      "p": "requires_all",
+      "o": "j4",
+      "inferred": false
+    },
+    {
+      "s": "arm_motion",
+      "p": "requires_all",
+      "o": "j5",
+      "inferred": false
+    },
+    {
+      "s": "arm_motion",
+      "p": "requires_all",
+      "o": "j6",
+      "inferred": false
+    },
+    {
+      "s": "arm_motion",
+      "p": "requires_all",
+      "o": "joint_feedback",
+      "inferred": false
+    },
+    {
+      "s": "arm_motion",
+      "p": "requires_all",
+      "o": "robot_controller",
+      "inferred": false
+    },
+    {
+      "s": "contact_sensing",
+      "p": "requires_all",
+      "o": "ft_sensor",
+      "inferred": false
+    },
+    {
+      "s": "grasping",
+      "p": "requires_all",
+      "o": "gripper",
+      "inferred": false
+    },
+    {
+      "s": "gripper",
+      "p": "consumes",
+      "o": "servo_power",
+      "inferred": false
+    },
+    {
+      "s": "j1",
+      "p": "consumes",
+      "o": "servo_power",
+      "inferred": false
+    },
+    {
+      "s": "j2",
+      "p": "consumes",
+      "o": "servo_power",
+      "inferred": false
+    },
+    {
+      "s": "j3",
+      "p": "consumes",
+      "o": "servo_power",
+      "inferred": false
+    },
+    {
+      "s": "j4",
+      "p": "consumes",
+      "o": "servo_power",
+      "inferred": false
+    },
+    {
+      "s": "j5",
+      "p": "consumes",
+      "o": "servo_power",
+      "inferred": false
+    },
+    {
+      "s": "j6",
+      "p": "consumes",
+      "o": "servo_power",
+      "inferred": false
+    },
+    {
+      "s": "joint_feedback",
+      "p": "requires_all",
+      "o": "joint_encoders",
+      "inferred": false
+    },
+    {
+      "s": "pick_and_place",
+      "p": "requires_all",
+      "o": "arm_motion",
+      "inferred": false
+    },
+    {
+      "s": "pick_and_place",
+      "p": "requires_all",
+      "o": "grasping",
+      "inferred": false
+    },
+    {
+      "s": "pick_and_place",
+      "p": "requires_all",
+      "o": "motion_planner",
+      "inferred": false
+    },
+    {
+      "s": "pick_and_place",
+      "p": "requires_all",
+      "o": "vision",
+      "inferred": false
+    },
+    {
+      "s": "safeguarding",
+      "p": "requires_all",
+      "o": "light_curtain",
+      "inferred": false
+    },
+    {
+      "s": "servo_drive",
+      "p": "provides",
+      "o": "servo_power",
+      "inferred": false
+    },
+    {
+      "s": "vision",
+      "p": "requires_all",
+      "o": "wrist_camera",
+      "inferred": false
+    },
+    {
+      "s": "arm_motion",
+      "p": "required_by_all",
+      "o": "pick_and_place",
+      "inferred": true
+    },
+    {
+      "s": "ft_sensor",
+      "p": "required_by_all",
+      "o": "contact_sensing",
+      "inferred": true
+    },
+    {
+      "s": "grasping",
+      "p": "required_by_all",
+      "o": "pick_and_place",
+      "inferred": true
+    },
+    {
+      "s": "gripper",
+      "p": "required_by_all",
+      "o": "grasping",
+      "inferred": true
+    },
+    {
+      "s": "j1",
+      "p": "required_by_all",
+      "o": "arm_motion",
+      "inferred": true
+    },
+    {
+      "s": "j2",
+      "p": "required_by_all",
+      "o": "arm_motion",
+      "inferred": true
+    },
+    {
+      "s": "j3",
+      "p": "required_by_all",
+      "o": "arm_motion",
+      "inferred": true
+    },
+    {
+      "s": "j4",
+      "p": "required_by_all",
+      "o": "arm_motion",
+      "inferred": true
+    },
+    {
+      "s": "j5",
+      "p": "required_by_all",
+      "o": "arm_motion",
+      "inferred": true
+    },
+    {
+      "s": "j6",
+      "p": "required_by_all",
+      "o": "arm_motion",
+      "inferred": true
+    },
+    {
+      "s": "joint_encoders",
+      "p": "required_by_all",
+      "o": "joint_feedback",
+      "inferred": true
+    },
+    {
+      "s": "joint_feedback",
+      "p": "required_by_all",
+      "o": "arm_motion",
+      "inferred": true
+    },
+    {
+      "s": "light_curtain",
+      "p": "required_by_all",
+      "o": "safeguarding",
+      "inferred": true
+    },
+    {
+      "s": "motion_planner",
+      "p": "required_by_all",
+      "o": "pick_and_place",
+      "inferred": true
+    },
+    {
+      "s": "robot_controller",
+      "p": "required_by_all",
+      "o": "arm_motion",
+      "inferred": true
+    },
+    {
+      "s": "servo_power",
+      "p": "consumed_by",
+      "o": "gripper",
+      "inferred": true
+    },
+    {
+      "s": "servo_power",
+      "p": "consumed_by",
+      "o": "j1",
+      "inferred": true
+    },
+    {
+      "s": "servo_power",
+      "p": "consumed_by",
+      "o": "j2",
+      "inferred": true
+    },
+    {
+      "s": "servo_power",
+      "p": "consumed_by",
+      "o": "j3",
+      "inferred": true
+    },
+    {
+      "s": "servo_power",
+      "p": "consumed_by",
+      "o": "j4",
+      "inferred": true
+    },
+    {
+      "s": "servo_power",
+      "p": "consumed_by",
+      "o": "j5",
+      "inferred": true
+    },
+    {
+      "s": "servo_power",
+      "p": "consumed_by",
+      "o": "j6",
+      "inferred": true
+    },
+    {
+      "s": "servo_power",
+      "p": "provided_by",
+      "o": "servo_drive",
+      "inferred": true
+    },
+    {
+      "s": "vision",
+      "p": "required_by_all",
+      "o": "pick_and_place",
+      "inferred": true
+    },
+    {
+      "s": "wrist_camera",
+      "p": "required_by_all",
+      "o": "vision",
+      "inferred": true
+    }
+  ],
+  "upstream": {
+    "ft_sensor": [],
+    "contact_sensing": [
+      "ft_sensor"
+    ],
+    "joint_encoders": [],
+    "joint_feedback": [
+      "joint_encoders"
+    ],
+    "light_curtain": [],
+    "motion_planner": [],
+    "robot_controller": [],
+    "safeguarding": [
+      "light_curtain"
+    ],
+    "servo_drive": [],
+    "servo_power": [
+      "servo_drive"
+    ],
+    "gripper": [
+      "servo_drive",
+      "servo_power"
+    ],
+    "grasping": [
+      "servo_drive",
+      "servo_power",
+      "gripper"
+    ],
+    "j1": [
+      "servo_drive",
+      "servo_power"
+    ],
+    "j2": [
+      "servo_drive",
+      "servo_power"
+    ],
+    "j3": [
+      "servo_drive",
+      "servo_power"
+    ],
+    "j4": [
+      "servo_drive",
+      "servo_power"
+    ],
+    "j5": [
+      "servo_drive",
+      "servo_power"
+    ],
+    "j6": [
+      "servo_drive",
+      "servo_power"
+    ],
+    "arm_motion": [
+      "joint_encoders",
+      "joint_feedback",
+      "robot_controller",
+      "servo_drive",
+      "servo_power",
+      "j1",
+      "j2",
+      "j3",
+      "j4",
+      "j5",
+      "j6"
+    ],
+    "wrist_camera": [],
+    "vision": [
+      "wrist_camera"
+    ],
+    "pick_and_place": [
+      "joint_encoders",
+      "joint_feedback",
+      "motion_planner",
+      "robot_controller",
+      "servo_drive",
+      "servo_power",
+      "gripper",
+      "grasping",
+      "j1",
+      "j2",
+      "j3",
+      "j4",
+      "j5",
+      "j6",
+      "arm_motion",
+      "wrist_camera",
+      "vision"
+    ]
+  },
+  "downstream": {
+    "ft_sensor": [
+      "contact_sensing"
+    ],
+    "contact_sensing": [],
+    "joint_encoders": [
+      "joint_feedback",
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "joint_feedback": [
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "light_curtain": [
+      "safeguarding"
+    ],
+    "motion_planner": [
+      "pick_and_place"
+    ],
+    "robot_controller": [
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "safeguarding": [],
+    "servo_drive": [
+      "servo_power",
+      "gripper",
+      "grasping",
+      "j1",
+      "j2",
+      "j3",
+      "j4",
+      "j5",
+      "j6",
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "servo_power": [
+      "gripper",
+      "grasping",
+      "j1",
+      "j2",
+      "j3",
+      "j4",
+      "j5",
+      "j6",
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "gripper": [
+      "grasping",
+      "pick_and_place"
+    ],
+    "grasping": [
+      "pick_and_place"
+    ],
+    "j1": [
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "j2": [
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "j3": [
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "j4": [
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "j5": [
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "j6": [
+      "arm_motion",
+      "pick_and_place"
+    ],
+    "arm_motion": [
+      "pick_and_place"
+    ],
+    "wrist_camera": [
+      "vision",
+      "pick_and_place"
+    ],
+    "vision": [
+      "pick_and_place"
+    ],
+    "pick_and_place": []
+  },
+  "singleFailures": [
+    {
+      "component": "ft_sensor",
+      "lost": [
+        "ft_sensor",
+        "contact_sensing"
+      ],
+      "action": "speed_limit",
+      "targetMmS": 150
+    },
+    {
+      "component": "gripper",
+      "lost": [
+        "gripper",
+        "grasping",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "j1",
+      "lost": [
+        "j1",
+        "arm_motion",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "j2",
+      "lost": [
+        "j2",
+        "arm_motion",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "j3",
+      "lost": [
+        "j3",
+        "arm_motion",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "j4",
+      "lost": [
+        "j4",
+        "arm_motion",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "j5",
+      "lost": [
+        "j5",
+        "arm_motion",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "j6",
+      "lost": [
+        "j6",
+        "arm_motion",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "joint_encoders",
+      "lost": [
+        "joint_encoders",
+        "joint_feedback",
+        "arm_motion",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "light_curtain",
+      "lost": [
+        "light_curtain",
+        "safeguarding"
+      ],
+      "action": "protective_stop",
+      "targetMmS": 0
+    },
+    {
+      "component": "motion_planner",
+      "lost": [
+        "motion_planner",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "robot_controller",
+      "lost": [
+        "robot_controller",
+        "arm_motion",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "servo_drive",
+      "lost": [
+        "gripper",
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6",
+        "servo_drive",
+        "servo_power",
+        "grasping",
+        "arm_motion",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "wrist_camera",
+      "lost": [
+        "wrist_camera",
+        "vision",
+        "pick_and_place"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    }
+  ],
+  "detection": [
+    {
+      "component": "ft_sensor",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "ft_sensor",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "ft_sensor",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "ft_sensor",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "ft_sensor",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "gripper",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "gripper",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "gripper",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "gripper",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "gripper",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "j1",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j1",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j1",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j1",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j1",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j2",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j2",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j2",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j2",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j2",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j3",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j3",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j3",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j3",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j3",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j4",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j4",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j4",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j4",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j4",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j5",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j5",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j5",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j5",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j5",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j6",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j6",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "j6",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j6",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "j6",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "joint_encoders",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "joint_encoders",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "joint_encoders",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "joint_encoders",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "joint_encoders",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "light_curtain",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "light_curtain",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "light_curtain",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "light_curtain",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "light_curtain",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "light_curtain",
+      "failureMode": "triggered",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "motion_planner",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "motion_planner",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "motion_planner",
+      "failureMode": "delay",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "motion_planner",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "motion_planner",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "motion_planner",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "robot_controller",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "robot_controller",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "robot_controller",
+      "failureMode": "delay",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "robot_controller",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "robot_controller",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "robot_controller",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "servo_drive",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "servo_drive",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "servo_drive",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "servo_drive",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "servo_drive",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "servo_drive",
+      "failureMode": "depleted",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "wrist_camera",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "wrist_camera",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "wrist_camera",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "wrist_camera",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "wrist_camera",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    }
+  ]
+}

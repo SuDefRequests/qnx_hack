@@ -1,5 +1,5 @@
 {
-  "spec_hash": "9c466d44b5ecc4d86b6d6e6b78c062d9d5c521d734e1ca1d7567ba908a02b3b9",
+  "spec_hash": "d51a22689b7fb12e6ed2fb1e439aedb320590be6bfbccdb2d198e9613a58ce8b",
   "types": {
     "battery": [
       "PowerSource",
@@ -326,6 +326,18 @@
       "detectionTicks": 0
     },
     {
+      "component": "battery",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "battery",
+      "failureMode": "depleted",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
       "component": "bumper",
       "failureMode": "dropout",
       "effect": "freeze_sample",
@@ -348,6 +360,12 @@
       "failureMode": "unavailable",
       "effect": "invalidate_sample",
       "detectionTicks": 0
+    },
+    {
+      "component": "bumper",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
     },
     {
       "component": "imu",
@@ -374,6 +392,12 @@
       "detectionTicks": 0
     },
     {
+      "component": "imu",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
       "component": "lidar",
       "failureMode": "dropout",
       "effect": "freeze_sample",
@@ -398,6 +422,12 @@
       "detectionTicks": 0
     },
     {
+      "component": "lidar",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
       "component": "motor",
       "failureMode": "dropout",
       "effect": "freeze_sample",
@@ -420,6 +450,12 @@
       "failureMode": "unavailable",
       "effect": "invalidate_sample",
       "detectionTicks": 0
+    },
+    {
+      "component": "motor",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
     },
     {
       "component": "planner",
@@ -449,6 +485,12 @@
       "component": "planner",
       "failureMode": "unavailable",
       "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "planner",
+      "failureMode": "latency",
+      "effect": "lag_sample",
       "detectionTicks": 0
     }
   ]

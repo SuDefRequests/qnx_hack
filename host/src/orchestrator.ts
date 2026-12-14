@@ -22,6 +22,7 @@ import {
   type SimOptions,
   type TickUpdate,
 } from "@aion/engine";
+import { QnxPolicy } from "./qnx.ts";
 import type { RuntimeLink } from "./runtime.ts";
 import { newRunId, type RunStore } from "./store.ts";
 
@@ -66,9 +67,51 @@ class PacedPolicy implements PolicyBackend {
   }
 }
 
+/** Runtime faults are not ontology failure modes: they act on the QNX transport, not a component. */
+export const RUNTIME_NODE = "runtime";
+export const RUNTIME_FAULT_KINDS = ["ipc_stall"] as const;
+
+/**
+ * Applies ipc_stall windows on the QNX guest: before the first step of a window the host sends
+ * STALL and the bridge signals the supervisor to withhold its STEP replies, so every MsgSend in
+ * the window runs into the bridge's TimerTimeout bound and comes back as a real IPC timeout
+ * (ERR 2); after the window, RESUME.
+ */
+class StallingPolicy implements PolicyBackend {
+  readonly mode: PolicyBackend["mode"];
+  readonly buildId: string;
+  private readonly inner: QnxPolicy;
+  private readonly faults: FaultWindow[];
+  private stalled = false;
+
+  constructor(inner: QnxPolicy, faults: FaultWindow[]) {
+    this.inner = inner;
+    this.faults = faults;
+    this.mode = inner.mode;
+    this.buildId = inner.buildId;
+  }
+
+  async step(request: PolicyRequest): Promise<PolicyReply> {
+    const want = this.faults.some((f) => f.node === RUNTIME_NODE && f.kind === "ipc_stall" && request.tick >= f.startTick && request.tick < f.endTick);
+    if (want !== this.stalled) {
+      if (want) await this.inner.stall();
+      else await this.inner.resume();
+      this.stalled = want;
+    }
+    return this.inner.step(request);
+  }
+
+  async finish(): Promise<void> {
+    if (!this.stalled || !this.inner.connected) return;
+    this.stalled = false;
+    await this.inner.resume().catch(() => undefined); // the bridge also resumes when the link closes
+  }
+}
+
 interface ActiveRun {
   runId: string;
   kind: "run" | "fork" | "replay";
+  backend: Backend;
   stop: boolean;
   faults: FaultWindow[];
   /** Faults added while running; such a run no longer matches its catalogue scenario. */
@@ -89,6 +132,13 @@ export interface StartRunRequest {
   label?: unknown;
 }
 
+/** Mission defaults of the machine an orchestrator drives (from specifications/fleet.yaml). */
+export interface MissionDefaults {
+  machine: string;
+  goalMm: number;
+  maxTicks: number;
+}
+
 export class Orchestrator {
   private active: ActiveRun | null = null;
   private readonly spec: MachineSpec;
@@ -96,13 +146,15 @@ export class Orchestrator {
   private readonly link: RuntimeLink;
   private readonly store: RunStore;
   private readonly telemetry: TelemetrySink;
+  private readonly mission: MissionDefaults;
 
-  constructor(spec: MachineSpec, graph: MachineGraph, link: RuntimeLink, store: RunStore, telemetry: TelemetrySink) {
+  constructor(spec: MachineSpec, graph: MachineGraph, link: RuntimeLink, store: RunStore, telemetry: TelemetrySink, mission?: MissionDefaults) {
     this.spec = spec;
     this.graph = graph;
     this.link = link;
     this.store = store;
     this.telemetry = telemetry;
+    this.mission = mission ?? { machine: spec.machine, goalMm: 6000, maxTicks: 500 };
   }
 
   get busy(): boolean {
@@ -141,17 +193,39 @@ export class Orchestrator {
       const kind = o.kind;
       const start = o.start_tick ?? o.startTick;
       const end = o.end_tick ?? o.endTick;
-      if (typeof node !== "string" || !components.has(node)) throw new HttpError(422, `faults[${i}].node must be a component`);
+      const window = () => {
+        if (!Number.isInteger(start) || !Number.isInteger(end) || (start as number) < 1 || (end as number) <= (start as number) || (end as number) > maxTicks) {
+          throw new HttpError(422, `faults[${i}] needs integer 1 <= start_tick < end_tick <= ${maxTicks}`);
+        }
+      };
+      if (node === RUNTIME_NODE) {
+        if (!(RUNTIME_FAULT_KINDS as readonly unknown[]).includes(kind)) throw new HttpError(422, `faults[${i}]: runtime faults are ${RUNTIME_FAULT_KINDS.join(", ")}`);
+        window();
+        return { node: RUNTIME_NODE, kind: kind as string, startTick: start as number, endTick: end as number };
+      }
+      if (typeof node !== "string" || !components.has(node)) throw new HttpError(422, `faults[${i}].node must be a component or "${RUNTIME_NODE}"`);
       if (typeof kind !== "string" || !(FAULT_KINDS as readonly string[]).includes(kind)) {
         throw new HttpError(422, `faults[${i}].kind must be one of ${FAULT_KINDS.join(", ")}`);
       }
       // The ontology decides which failure modes a component's class admits.
       const why = checkFault(this.spec, { node, kind });
       if (why) throw new HttpError(422, `faults[${i}]: ${why}`);
-      if (!Number.isInteger(start) || !Number.isInteger(end) || (start as number) < 1 || (end as number) <= (start as number) || (end as number) > maxTicks) {
-        throw new HttpError(422, `faults[${i}] needs integer 1 <= start_tick < end_tick <= ${maxTicks}`);
-      }
-      return { node, kind, startTick: start as number, endTick: end as number };
+      window();
+      const lag = (raw: unknown, name: string, max: number) => {
+        if (raw === undefined) return undefined;
+        if (!Number.isInteger(raw) || (raw as number) < 0 || (raw as number) > max) throw new HttpError(422, `faults[${i}].${name} must be an integer 0..${max}`);
+        return raw as number;
+      };
+      const delayTicks = lag(o.delay_ticks ?? o.delayTicks, "delay_ticks", 50);
+      const jitterTicks = lag(o.jitter_ticks ?? o.jitterTicks, "jitter_ticks", 20);
+      return {
+        node,
+        kind,
+        startTick: start as number,
+        endTick: end as number,
+        ...(delayTicks !== undefined ? { delayTicks } : {}),
+        ...(jitterTicks !== undefined ? { jitterTicks } : {}),
+      };
     });
   }
 
@@ -177,36 +251,44 @@ export class Orchestrator {
     }
   }
 
-  private claim(kind: ActiveRun["kind"], runId: string, maxTicks: number, faults: FaultWindow[]): ActiveRun {
+  private claim(kind: ActiveRun["kind"], runId: string, maxTicks: number, faults: FaultWindow[], backend: Backend = "qnx"): ActiveRun {
     if (this.active) throw new HttpError(409, `busy: ${this.active.kind} ${this.active.runId} is in progress`);
-    this.active = { runId, kind, stop: false, faults, injected: 0, tick: 0, maxTicks, partial: { inputs: [], outputs: [], states: [], events: [] }, meta: null };
+    this.active = { runId, kind, backend, stop: false, faults, injected: 0, tick: 0, maxTicks, partial: { inputs: [], outputs: [], states: [], events: [] }, meta: null };
     return this.active;
+  }
+
+  /** An IPC stall is a real QNX event; the host model has no IPC to stall, so it is refused there. */
+  private requireRuntimeFor(faults: FaultWindow[], backend: Backend): void {
+    if (backend !== "qnx" && faults.some((f) => f.node === RUNTIME_NODE)) {
+      throw new HttpError(422, "ipc_stall acts on the QNX supervisor and needs backend qnx");
+    }
   }
 
   /* ---------------- runs ---------------- */
 
   async startRun(body: StartRunRequest): Promise<{ run_id: string; status: string }> {
-    const maxTicks = this.int(body.max_ticks, "max_ticks", 500, 10, 5000);
+    const maxTicks = this.int(body.max_ticks, "max_ticks", this.mission.maxTicks, 10, 5000);
     const seed = this.int(body.seed, "seed", 42, 0, 2 ** 31 - 1);
     const backend = this.choice<Backend>(body.backend, "backend", ["qnx", "simulated"], "qnx");
     const pace = this.choice<Pace>(body.pace, "pace", ["realtime", "fast"], "realtime");
     let faults: FaultWindow[];
     let label: string;
-    const scenarioId = typeof body.scenario === "string" ? body.scenario : "custom";
+    const scenarioId = typeof body.scenario === "string" ? body.scenario : "nominal";
     let catalogueId: string | null = null;
     if (body.faults !== undefined) {
       faults = this.validateFaults(body.faults, maxTicks);
       label = typeof body.label === "string" ? body.label.slice(0, 80) : `Custom: ${faults.map((f) => `${f.node} ${f.kind}`).join(", ") || "no faults"}`;
     } else {
-      const scenario = scenarioById(scenarioId);
+      const scenario = scenarioById(scenarioId, this.mission.machine);
       if (!scenario) throw new HttpError(422, `unknown scenario "${scenarioId}"`);
       faults = scenario.faults.map((f) => ({ ...f }));
       label = scenario.label;
       catalogueId = scenario.id;
     }
 
+    this.requireRuntimeFor(faults, backend);
     const runId = newRunId();
-    const active = this.claim("run", runId, maxTicks, faults);
+    const active = this.claim("run", runId, maxTicks, faults, backend);
     let policy: PolicyBackend;
     try {
       policy = await this.backendFor(backend);
@@ -221,6 +303,7 @@ export class Orchestrator {
       graph: this.graph,
       faults: active.faults,
       maxTicks,
+      goalMm: this.mission.goalMm,
       seed,
       scenarioId: catalogueId,
       startedAt: new Date().toISOString(),
@@ -248,7 +331,8 @@ export class Orchestrator {
     } catch (err) {
       throw new HttpError(409, err instanceof Error ? err.message : String(err));
     }
-    const active = this.claim("fork", runId, parent.meta.maxTicks, options.faults);
+    this.requireRuntimeFor(options.faults, backend);
+    const active = this.claim("fork", runId, parent.meta.maxTicks, options.faults, backend);
     options.faults = active.faults;
     let policy: PolicyBackend;
     try {
@@ -262,7 +346,9 @@ export class Orchestrator {
   }
 
   private launch(active: ActiveRun, options: SimOptions, policy: PolicyBackend, pace: Pace): void {
-    const backend = pace === "realtime" ? new PacedPolicy(policy, this.spec.step_ms) : policy;
+    const stalling = policy instanceof QnxPolicy ? new StallingPolicy(policy, active.faults) : null;
+    const inner = stalling ?? policy;
+    const backend = pace === "realtime" ? new PacedPolicy(inner, this.spec.step_ms) : inner;
     let writer: ReturnType<RunStore["begin"]> | null = null;
     let firstTick = true;
 
@@ -329,7 +415,8 @@ export class Orchestrator {
         this.link.noteFailure(err instanceof Error ? err.message : String(err));
         this.telemetry.publish("error", options.runId, { message: String(err) });
       })
-      .finally(() => {
+      .finally(async () => {
+        await stalling?.finish();
         this.active = null;
         this.telemetry.publish("status", "", this.link.status());
       });
@@ -351,6 +438,7 @@ export class Orchestrator {
       throw new HttpError(404, `unknown run ${runId}`);
     }
     const [fault] = this.validateFaults([body], a.maxTicks);
+    this.requireRuntimeFor([fault], a.backend);
     if (fault.startTick <= a.tick + 1) throw new HttpError(422, `start_tick must be in the future (current tick ${a.tick})`);
     a.faults.push(fault); // the engine reads the schedule every tick
     a.injected += 1;

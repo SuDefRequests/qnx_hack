@@ -4,6 +4,7 @@
  * shell commands. Build/deploy stay explicit CLI steps (scripts/).
  */
 import http from "node:http";
+import { join } from "node:path";
 import { URL } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
 import {
@@ -18,19 +19,30 @@ import {
   ontologyHash,
   ontologyToJsonLd,
   rootFaults,
-  SCENARIOS,
+  scenariosFor,
+  FLEET,
   temporalToJsonLd,
+  type FleetMachine,
   type MachineGraph,
   type MachineRun,
   type MachineSpec,
 } from "@aion/engine";
-import { HttpError, Orchestrator, type TelemetrySink } from "./orchestrator.ts";
+import { HttpError, Orchestrator, RUNTIME_FAULT_KINDS, RUNTIME_NODE, type TelemetrySink } from "./orchestrator.ts";
 import { RuntimeLink } from "./runtime.ts";
 import { RUN_ID_RE, RunStore } from "./store.ts";
 
 const MAX_BODY = 256 * 1024;
 
+/** One more machine of the fleet, served under /machines/<id>/ next to the default machine. */
+export interface FleetMachineInit {
+  machine: FleetMachine;
+  spec: MachineSpec;
+  graph: MachineGraph;
+  specYaml: string;
+}
+
 export interface ServerOptions {
+  /** The default machine: served at the top-level routes and under /machines/<id>/. */
   spec: MachineSpec;
   graph: MachineGraph;
   specYaml: string;
@@ -39,6 +51,21 @@ export interface ServerOptions {
   runsDir: string;
   allowedOrigins: string[];
   heartbeatMs?: number;
+  /** Catalogue entry of the default machine (looked up in FLEET by spec.machine when omitted). */
+  defaultMachine?: FleetMachine;
+  /** Further fleet machines; each has its own bridge port, run store and orchestrator. */
+  fleet?: FleetMachineInit[];
+}
+
+/** Everything the host keeps per machine. */
+interface MachineContext {
+  machine: FleetMachine;
+  spec: MachineSpec;
+  graph: MachineGraph;
+  specYaml: string;
+  store: RunStore;
+  link: RuntimeLink;
+  orchestrator: Orchestrator;
 }
 
 class Telemetry implements TelemetrySink {
@@ -47,12 +74,16 @@ class Telemetry implements TelemetrySink {
   constructor(wss: WebSocketServer) {
     this.wss = wss;
   }
-  frame(type: string, runId: string, payload: unknown): string {
-    return JSON.stringify({ type, run_id: runId, seq: ++this.seq, payload });
+  frame(type: string, runId: string, payload: unknown, machine: string): string {
+    return JSON.stringify({ type, run_id: runId, machine, seq: ++this.seq, payload });
   }
-  publish(type: string, runId: string, payload: unknown): void {
-    const data = this.frame(type, runId, payload);
+  publish(type: string, runId: string, payload: unknown, machine = ""): void {
+    const data = this.frame(type, runId, payload, machine);
     for (const client of this.wss.clients) if (client.readyState === WebSocket.OPEN) client.send(data);
+  }
+  /** The sink one machine's orchestrator publishes into: every frame names its machine. */
+  forMachine(machine: string): TelemetrySink {
+    return { publish: (type, runId, payload) => this.publish(type, runId, payload, machine) };
   }
 }
 
@@ -99,20 +130,58 @@ function intParam(url: URL, name: string, def: number): number {
 
 export interface AionServer {
   server: http.Server;
+  /** The default machine's link, store and orchestrator. */
   link: RuntimeLink;
   store: RunStore;
   orchestrator: Orchestrator;
+  machines: Map<string, { link: RuntimeLink; store: RunStore; orchestrator: Orchestrator }>;
   close(): Promise<void>;
 }
 
+/** A catalogue entry for a machine that is not in the fleet file (a custom --spec). */
+function adHocMachine(spec: MachineSpec, port: number): FleetMachine {
+  return {
+    id: spec.machine,
+    name: spec.machine,
+    kind: "amr",
+    spec: "",
+    workspace: spec.machine,
+    environment: "warehouse",
+    port,
+    generated: "generated",
+    build: "build",
+    targetDir: "/tmp/aion",
+    supervisorName: "aion_supervisor",
+    mission: { name: "Aisle transit", maxTicks: 500, waypoints: [[0, 0, 0], [6, 0, 0]], goalMm: 6000 },
+    scenarios: [],
+  };
+}
+
 export function createServer(options: ServerOptions): AionServer {
-  const { spec, graph } = options;
-  const store = new RunStore(options.runsDir);
-  const link = new RuntimeLink(spec, graph, options.qnxHost, options.qnxPort);
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true });
   const telemetry = new Telemetry(wss);
-  const orchestrator = new Orchestrator(spec, graph, link, store, telemetry);
+
+  const makeContext = (machine: FleetMachine, spec: MachineSpec, graph: MachineGraph, specYaml: string, runsDir: string, port: number): MachineContext => {
+    const store = new RunStore(runsDir);
+    const link = new RuntimeLink(spec, graph, options.qnxHost, port);
+    const orchestrator = new Orchestrator(spec, graph, link, store, telemetry.forMachine(machine.id), {
+      machine: machine.id,
+      goalMm: machine.mission.goalMm,
+      maxTicks: machine.mission.maxTicks,
+    });
+    return { machine: { ...machine, port }, spec, graph, specYaml, store, link, orchestrator };
+  };
+  const catalogued = FLEET.find((m) => m.id === options.spec.machine);
+  const defaultMachine = options.defaultMachine ?? (catalogued ? { ...catalogued } : adHocMachine(options.spec, options.qnxPort));
+  const primary = makeContext(defaultMachine, options.spec, options.graph, options.specYaml, options.runsDir, options.qnxPort);
+  const contexts = new Map<string, MachineContext>([[primary.machine.id, primary]]);
+  for (const f of options.fleet ?? []) {
+    if (contexts.has(f.machine.id)) continue;
+    contexts.set(f.machine.id, makeContext(f.machine, f.spec, f.graph, f.specYaml, join(options.runsDir, "fleet", f.machine.id), f.machine.port));
+  }
+  const { link, store, orchestrator } = primary;
+  const statusOf = (ctx: MachineContext) => ({ ...ctx.link.status(), busy: ctx.orchestrator.busy, active_run_id: ctx.orchestrator.activeRunId });
 
   const allowed = new Set(options.allowedOrigins);
   const cors = (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -125,6 +194,10 @@ export function createServer(options: ServerOptions): AionServer {
     }
   };
 
+  const machineRoute = async (ctx: MachineContext, req: http.IncomingMessage, url: URL, parts: string[]): Promise<[number, unknown]> => {
+    const { spec, graph, link, store, orchestrator } = ctx;
+    const method = req.method ?? "GET";
+    const path = `/${parts.join("/")}`;
   const runPayload = (id: string) => {
     const live = orchestrator.activeSnapshot(id);
     if (live) return { ...live, metrics: null, eventsByTick: undefined };
@@ -136,14 +209,10 @@ export function createServer(options: ServerOptions): AionServer {
     throw new HttpError(404, `unknown run ${id}`);
   };
 
-  const route = async (req: http.IncomingMessage, url: URL): Promise<[number, unknown]> => {
-    const method = req.method ?? "GET";
-    const parts = url.pathname.split("/").filter(Boolean);
+    if (method === "GET" && path === "/scenarios") return [200, { scenarios: scenariosFor(ctx.machine.id), runtime_faults: { node: RUNTIME_NODE, kinds: RUNTIME_FAULT_KINDS } }];
+    if (method === "GET" && path === "/machine") return [200, { machine: ctx.machine, status: statusOf(ctx) }];
 
-    if (method === "GET" && url.pathname === "/health") return [200, { ok: true }];
-    if (method === "GET" && url.pathname === "/scenarios") return [200, { scenarios: SCENARIOS }];
-
-    if (method === "POST" && url.pathname === "/compile") {
+    if (method === "POST" && path === "/compile") {
       const body = await readJson(req);
       if (typeof body.yaml !== "string") throw new HttpError(422, "yaml must be a string");
       const result = await compileMachine(body.yaml);
@@ -163,21 +232,21 @@ export function createServer(options: ServerOptions): AionServer {
       ];
     }
 
-    if (method === "GET" && url.pathname === "/graph") {
-      return [200, { spec_hash: graph.specHash, deployed_hash: link.status().spec_hash, graph, spec, spec_yaml: options.specYaml }];
+    if (method === "GET" && path === "/graph") {
+      return [200, { spec_hash: graph.specHash, deployed_hash: link.status().spec_hash, graph, spec, spec_yaml: ctx.specYaml, machine: ctx.machine }];
     }
 
-    if (method === "GET" && url.pathname === "/ontology") {
+    if (method === "GET" && path === "/ontology") {
       return [200, { ref: graph.ontology.ref, version: graph.ontology.version, hash: await ontologyHash(CORE_ONTOLOGY), ontology: CORE_ONTOLOGY, jsonld: ontologyToJsonLd(CORE_ONTOLOGY) }];
     }
 
-    if (method === "GET" && url.pathname === "/knowledge") {
+    if (method === "GET" && path === "/knowledge") {
       return [200, { spec_hash: graph.specHash, inference: inferKnowledge(spec, graph, CORE_ONTOLOGY), jsonld: knowledgeToJsonLd(spec, CORE_ONTOLOGY, graph.specHash) }];
     }
 
-    if (method === "GET" && url.pathname === "/runtime/status") {
+    if (method === "GET" && path === "/runtime/status") {
       if (!orchestrator.busy && !link.connected) await link.probe();
-      return [200, { ...link.status(), busy: orchestrator.busy, active_run_id: orchestrator.activeRunId }];
+      return [200, statusOf(ctx)];
     }
 
     if (parts[0] === "runs") {
@@ -256,6 +325,22 @@ export function createServer(options: ServerOptions): AionServer {
     throw new HttpError(404, `no route for ${method} ${url.pathname}`);
   };
 
+  const route = async (req: http.IncomingMessage, url: URL): Promise<[number, unknown]> => {
+    const method = req.method ?? "GET";
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (method === "GET" && url.pathname === "/health") return [200, { ok: true }];
+    if (method === "GET" && url.pathname === "/machines") {
+      if (![...contexts.values()].some((c) => c.orchestrator.busy)) await Promise.all([...contexts.values()].filter((c) => !c.link.connected).map((c) => c.link.probe()));
+      return [200, { default: primary.machine.id, machines: [...contexts.values()].map((c) => ({ ...c.machine, spec_hash: c.graph.specHash, status: statusOf(c) })) }];
+    }
+    if (parts[0] === "machines" && parts.length >= 2) {
+      const ctx = contexts.get(parts[1]);
+      if (!ctx) throw new HttpError(404, `unknown machine ${parts[1]}`);
+      return machineRoute(ctx, req, url, parts.slice(2));
+    }
+    return machineRoute(primary, req, url, parts);
+  };
+
   server.on("request", (req, res) => {
     cors(req, res);
     if (req.method === "OPTIONS") {
@@ -284,7 +369,7 @@ export function createServer(options: ServerOptions): AionServer {
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      ws.send(telemetry.frame("status", "", { ...link.status(), busy: orchestrator.busy, active_run_id: orchestrator.activeRunId }));
+      for (const c of contexts.values()) ws.send(telemetry.frame("status", "", statusOf(c), c.machine.id));
       ws.on("message", () => {
         // Telemetry is observation-only; client messages are ignored.
       });
@@ -293,10 +378,12 @@ export function createServer(options: ServerOptions): AionServer {
 
   // Idle heartbeat: keeps runtime status truthful without touching an active run.
   const heartbeat = setInterval(async () => {
-    if (orchestrator.busy) return;
-    const before = link.connected;
-    await link.probe();
-    if (link.connected !== before || !link.connected) telemetry.publish("status", "", { ...link.status(), busy: false, active_run_id: null });
+    for (const c of contexts.values()) {
+      if (c.orchestrator.busy) continue;
+      const before = c.link.connected;
+      await c.link.probe();
+      if (c.link.connected !== before || !c.link.connected) telemetry.publish("status", "", { ...c.link.status(), busy: false, active_run_id: null }, c.machine.id);
+    }
   }, options.heartbeatMs ?? 5000);
   heartbeat.unref();
 
@@ -305,12 +392,13 @@ export function createServer(options: ServerOptions): AionServer {
     link,
     store,
     orchestrator,
+    machines: new Map([...contexts].map(([id, c]) => [id, { link: c.link, store: c.store, orchestrator: c.orchestrator }])),
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(heartbeat);
         for (const c of wss.clients) c.terminate();
         wss.close();
-        link.close();
+        for (const c of contexts.values()) c.link.close();
         server.close(() => resolve());
       }),
   };

@@ -1,0 +1,269 @@
+{
+  "@context": {
+    "aion": "urn:aion:ontology:core:",
+    "m": "urn:aion:machine:arm_cell:"
+  },
+  "@id": "urn:aion:machine:arm_cell",
+  "aion:conformsTo": {
+    "@id": "urn:aion:ontology:core"
+  },
+  "aion:ontologyVersion": "1.1.0",
+  "aion:specHash": "93c7f0ca1517261b06ffdfb95919f0963b86102774cc1cb2d37536a4d4f1f6f5",
+  "aion:stepMs": 20,
+  "@graph": [
+    {
+      "@id": "m:ft_sensor",
+      "@type": "aion:ForceSensor",
+      "aion:max_age_ticks": 2,
+      "aion:label": "Six-axis force/torque sensor at the flange"
+    },
+    {
+      "@id": "m:gripper",
+      "@type": "aion:Gripper",
+      "aion:max_age_ticks": 5,
+      "aion:label": "Parallel-jaw gripper",
+      "aion:consumes": [
+        {
+          "@id": "m:servo_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:j1",
+      "@type": "aion:JointMotor",
+      "aion:max_age_ticks": 3,
+      "aion:label": "J1 base rotation",
+      "aion:consumes": [
+        {
+          "@id": "m:servo_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:j2",
+      "@type": "aion:JointMotor",
+      "aion:max_age_ticks": 3,
+      "aion:label": "J2 shoulder",
+      "aion:consumes": [
+        {
+          "@id": "m:servo_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:j3",
+      "@type": "aion:JointMotor",
+      "aion:max_age_ticks": 3,
+      "aion:label": "J3 elbow",
+      "aion:consumes": [
+        {
+          "@id": "m:servo_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:j4",
+      "@type": "aion:JointMotor",
+      "aion:max_age_ticks": 3,
+      "aion:label": "J4 wrist roll",
+      "aion:consumes": [
+        {
+          "@id": "m:servo_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:j5",
+      "@type": "aion:JointMotor",
+      "aion:max_age_ticks": 3,
+      "aion:label": "J5 wrist pitch",
+      "aion:consumes": [
+        {
+          "@id": "m:servo_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:j6",
+      "@type": "aion:JointMotor",
+      "aion:max_age_ticks": 3,
+      "aion:label": "J6 flange",
+      "aion:consumes": [
+        {
+          "@id": "m:servo_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:joint_encoders",
+      "@type": "aion:Encoder",
+      "aion:max_age_ticks": 2,
+      "aion:label": "Absolute encoders on all six joints"
+    },
+    {
+      "@id": "m:light_curtain",
+      "@type": "aion:LightCurtain",
+      "aion:max_age_ticks": 3,
+      "aion:label": "Cell entry light curtain"
+    },
+    {
+      "@id": "m:motion_planner",
+      "@type": "aion:Planner",
+      "aion:max_age_ticks": 3,
+      "aion:label": "Pick-and-place motion planner"
+    },
+    {
+      "@id": "m:robot_controller",
+      "@type": "aion:Controller",
+      "aion:max_age_ticks": 2,
+      "aion:label": "Joint servo controller"
+    },
+    {
+      "@id": "m:servo_drive",
+      "@type": "aion:PowerSource",
+      "aion:max_age_ticks": 5,
+      "aion:label": "Servo drive DC bus",
+      "aion:provides": [
+        {
+          "@id": "m:servo_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:wrist_camera",
+      "@type": "aion:Camera",
+      "aion:max_age_ticks": 5,
+      "aion:label": "Wrist RGB-D camera"
+    },
+    {
+      "@id": "m:servo_power",
+      "@type": "aion:ElectricalPower"
+    },
+    {
+      "@id": "m:arm_motion",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:j1"
+        },
+        {
+          "@id": "m:j2"
+        },
+        {
+          "@id": "m:j3"
+        },
+        {
+          "@id": "m:j4"
+        },
+        {
+          "@id": "m:j5"
+        },
+        {
+          "@id": "m:j6"
+        },
+        {
+          "@id": "m:joint_feedback"
+        },
+        {
+          "@id": "m:robot_controller"
+        }
+      ]
+    },
+    {
+      "@id": "m:contact_sensing",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:ft_sensor"
+        }
+      ]
+    },
+    {
+      "@id": "m:grasping",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:gripper"
+        }
+      ]
+    },
+    {
+      "@id": "m:joint_feedback",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:joint_encoders"
+        }
+      ]
+    },
+    {
+      "@id": "m:pick_and_place",
+      "@type": "aion:Capability",
+      "aion:description": "The cell can execute its pick-and-place cycle",
+      "aion:requires_all": [
+        {
+          "@id": "m:arm_motion"
+        },
+        {
+          "@id": "m:grasping"
+        },
+        {
+          "@id": "m:motion_planner"
+        },
+        {
+          "@id": "m:vision"
+        }
+      ]
+    },
+    {
+      "@id": "m:safeguarding",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:light_curtain"
+        }
+      ]
+    },
+    {
+      "@id": "m:vision",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:wrist_camera"
+        }
+      ]
+    },
+    {
+      "@id": "m:control",
+      "@type": "aion:ControlLaw",
+      "aion:gate": {
+        "@id": "m:pick_and_place"
+      },
+      "aion:onLoss": {
+        "@id": "aion:zero_velocity_target"
+      },
+      "aion:maxSpeedMmS": 500,
+      "aion:ipcTimeoutMs": 20,
+      "aion:degraded": [
+        {
+          "aion:whenLost": {
+            "@id": "m:safeguarding"
+          },
+          "aion:action": {
+            "@id": "aion:protective_stop"
+          },
+          "aion:speed_limit_mm_s": 0
+        },
+        {
+          "aion:whenLost": {
+            "@id": "m:contact_sensing"
+          },
+          "aion:action": {
+            "@id": "aion:speed_limit"
+          },
+          "aion:speed_limit_mm_s": 150
+        }
+      ]
+    }
+  ]
+}

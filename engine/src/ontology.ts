@@ -13,8 +13,8 @@ import type { Diagnostic } from "./spec.ts";
 export type Monitoring = "observed" | "derived";
 export type Combine = "all" | "any";
 export type Dependent = "subject" | "object";
-export type SampleEffect = "frozen" | "invalid";
-export type Detection = "after_max_age" | "immediate";
+export type SampleEffect = "frozen" | "invalid" | "lagged";
+export type Detection = "after_max_age" | "immediate" | "when_lag_exceeds_max_age";
 export type CommandKind = "pass" | "zero" | "cap";
 export type Severity = "error" | "warning";
 
@@ -88,6 +88,12 @@ export interface OntologyShape {
   message: string;
 }
 
+/** A free-text annotation entities may carry (rdfs:label, rdfs:comment); never compiled. */
+export interface OntologyAnnotation {
+  id: string;
+  iri: string;
+}
+
 export interface OntologyRule {
   id: string;
   severity: Severity;
@@ -106,6 +112,7 @@ export interface Ontology {
   actions: Record<string, OntologyAction>;
   shapes: Record<string, OntologyShape>;
   rules: Record<string, OntologyRule>;
+  annotations: Record<string, OntologyAnnotation>;
 }
 
 /** Structural rules the validator implements; an ontology may enable any of them. */
@@ -175,7 +182,7 @@ export function parseOntology(yamlText: string): { ontology: Ontology | null; di
 
   keys(
     raw,
-    ["ontology", "version", "namespace", "classes", "properties", "attributes", "effects", "failure_modes", "actions", "shapes", "rules"],
+    ["ontology", "version", "namespace", "classes", "properties", "attributes", "annotations", "effects", "failure_modes", "actions", "shapes", "rules"],
     "$",
   );
   const id = str(raw.ontology, "ontology");
@@ -277,8 +284,8 @@ export function parseOntology(yamlText: string): { ontology: Ontology | null; di
     keys(def, ["sample", "detection"], path);
     effects[eid] = {
       id: eid,
-      sample: oneOf(def.sample, ["frozen", "invalid"] as const, `${path}.sample`),
-      detection: oneOf(def.detection, ["after_max_age", "immediate"] as const, `${path}.detection`),
+      sample: oneOf(def.sample, ["frozen", "invalid", "lagged"] as const, `${path}.sample`),
+      detection: oneOf(def.detection, ["after_max_age", "immediate", "when_lag_exceeds_max_age"] as const, `${path}.detection`),
     };
   }
 
@@ -348,6 +355,14 @@ export function parseOntology(yamlText: string): { ontology: Ontology | null; di
     };
   }
 
+  const annotations: Record<string, OntologyAnnotation> = {};
+  for (const [nid, def] of section("annotations")) {
+    const path = `annotations.${nid}`;
+    keys(def, ["iri"], path);
+    annotations[nid] = { id: nid, iri: str(def.iri, `${path}.iri`) };
+    claim(nid, path);
+  }
+
   const rules: Record<string, OntologyRule> = {};
   for (const [rid, def] of section("rules")) {
     const path = `rules.${rid}`;
@@ -367,7 +382,7 @@ export function parseOntology(yamlText: string): { ontology: Ontology | null; di
   }
 
   return {
-    ontology: { id, version, namespace, classes, properties, attributes, effects, failureModes, actions, shapes, rules },
+    ontology: { id, version, namespace, classes, properties, attributes, effects, failureModes, actions, shapes, rules, annotations },
     diagnostics,
   };
 }
@@ -452,6 +467,9 @@ export function ontologyToJsonLd(o: Ontology): Record<string, unknown> {
       "aion:max": a.max,
       ...(a.comment ? { "rdfs:comment": a.comment } : {}),
     });
+  }
+  for (const n of Object.values(o.annotations)) {
+    graph.push({ "@id": `aion:${n.id}`, "@type": "owl:AnnotationProperty", "rdfs:subPropertyOf": { "@id": n.iri } });
   }
   for (const e of Object.values(o.effects)) {
     graph.push({ "@id": `aion:${e.id}`, "@type": "aion:ObservationEffect", "aion:sample": e.sample, "aion:detection": e.detection });

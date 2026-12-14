@@ -28,6 +28,8 @@ These contracts are frozen. Changing any of them needs a version bump and a revi
 | host → guest | `SYS` | Asks for the guest's identity |
 | guest → host | `SYS <sysname> <release> <machine> <nodename>` | Fields come from the guest's `uname()` and are reduced to `[A-Za-z0-9._-]`. |
 | host → guest | `QUIT` | The guest closes the connection. |
+| host → guest | `STALL` / `RESUME` | Fault injection, accepted only by a bridge started with `-F` (otherwise `ERR 0 6 0`). |
+| guest → host | `STALLED <pid>` / `RESUMED <pid>` | The supervisor (pid) now withholds / again sends its STEP replies. `ERR 0 4 0` if no supervisor is reachable. |
 
 ERR codes (`runtime/include/protocol.hpp`, `engine/src/wire.ts`):
 
@@ -38,8 +40,18 @@ ERR codes (`runtime/include/protocol.hpp`, `engine/src/wire.ts`):
 | 3 | IPC_ERROR | Any other `MsgSend` failure |
 | 4 | SUPERVISOR_UNAVAILABLE | `name_open` failed or the supervisor died. The bridge reopens on the next request. |
 | 5 | BAD_SUPERVISOR_REPLY | The reply's id or tick doesn't match, or `aion::reply_consistent` rejects its mask, target or reason |
-| 6 | UNKNOWN_COMMAND | Verb other than HELLO / STEP / SYS / QUIT |
+| 6 | UNKNOWN_COMMAND | Verb other than HELLO / STEP / SYS / QUIT (or STALL / RESUME without `-F`) |
 | 7 | SPEC_MISMATCH | The bridge and supervisor were built from different specs |
+
+### Fleet: one bridge port per machine
+
+Every machine of `specifications/fleet.yaml` runs its own `aion_supervisor -n <channel>` and `aion_bridge -P <port> -n <channel>` on the target (`scripts/qnx_start.sh`): warehouse_bot on 7070 with the default channel `aion_supervisor`, arm_cell 7071, field_rover 7072, quadcopter 7073. Each bridge checks at HELLO that its supervisor runs the same spec hash, so two machines can never be crossed.
+
+### IPC stall (`STALL` / `RESUME`)
+
+`STALL` makes the bridge send `SIGUSR1` to the supervisor, which then withholds its STEP replies. The bridge's `MsgSend` runs into its `TimerTimeout` bound (`IPC_TIMEOUT_NS`). Because `name_attach` channels are created with `_NTO_CHF_UNBLOCK`, the kernel then sends the supervisor an `_PULSE_CODE_UNBLOCK` pulse instead of unblocking the bridge on its own. The supervisor answers the pulse with `MsgError(rcvid, ETIMEDOUT)`, and the bridge returns `ERR <id> 2 <ipc_ns>`. `RESUME` (`SIGUSR2`) ends the stall and releases anything still withheld. A stall never outlives the host connection that asked for it: the bridge resumes the supervisor when that client disconnects.
+
+Observed on QNX 8.0 (2026-12-14): the first implementation `SIGSTOP`ped the supervisor. A stopped server cannot answer the unblock pulse, so the bridge stayed REPLY-blocked past its 20 ms bound. The host then hit its 500 ms read timeout, applied zero, and recorded the run `FAILED`/`DISCONNECTED`. A `TimerTimeout` on a `_NTO_CHF_UNBLOCK` channel is therefore only as bounded as the server's unblock handling. With the handshake above, measured timeouts were 20.6–22.6 ms.
 
 How the host handles replies (`engine/src/policy.ts` `checkReply`, `host/src/qnx.ts`):
 

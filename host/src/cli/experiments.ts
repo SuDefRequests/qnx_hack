@@ -270,8 +270,9 @@ function faultChecks(run: MachineRun, fault: FaultWindow, capability: string) {
   // From the ontology: freeze_sample is detected once age > max_age (last_tick = start-1);
   // invalidate_sample is detected on the first faulted tick.
   const prediction = detectionTicks(fault);
+  if (prediction.detectionTicks === null) throw new Error(`${fault.node} ${fault.kind}: the ontology predicts no detection; not a detection experiment`);
   const invalid = prediction.effect === "invalidate_sample";
-  const expected = fault.startTick + prediction.detectionTicks;
+  const expected = fault.startTick + (prediction.detectionTicks as number);
   const revoked = firstTick(run, (i) => run.outputs[i].tick >= fault.startTick && !has(run.outputs[i].availableMask, comp));
   const before = run.outputs[idx(run, expected - 1)];
   const restored = firstTick(run, (i) => run.outputs[i].tick > expected && has(run.outputs[i].availableMask, comp));

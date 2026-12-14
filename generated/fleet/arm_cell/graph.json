@@ -1,0 +1,769 @@
+{
+  "schema_version": 2,
+  "spec_hash": "93c7f0ca1517261b06ffdfb95919f0963b86102774cc1cb2d37536a4d4f1f6f5",
+  "ontology": {
+    "ref": "aion-core@1",
+    "version": "1.1.0",
+    "hash": "0c7e807f0a9b2b2f501c339dd5e24d3c639e4aa2e186f6dc1315bbe2820c424c"
+  },
+  "nodes": [
+    {
+      "id": "ft_sensor",
+      "label": "ft_sensor",
+      "kind": "component",
+      "index": 0,
+      "classes": [
+        "ForceSensor",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "gripper",
+      "label": "gripper",
+      "kind": "component",
+      "index": 1,
+      "classes": [
+        "Gripper",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "j1",
+      "label": "j1",
+      "kind": "component",
+      "index": 2,
+      "classes": [
+        "JointMotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "j2",
+      "label": "j2",
+      "kind": "component",
+      "index": 3,
+      "classes": [
+        "JointMotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "j3",
+      "label": "j3",
+      "kind": "component",
+      "index": 4,
+      "classes": [
+        "JointMotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "j4",
+      "label": "j4",
+      "kind": "component",
+      "index": 5,
+      "classes": [
+        "JointMotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "j5",
+      "label": "j5",
+      "kind": "component",
+      "index": 6,
+      "classes": [
+        "JointMotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "j6",
+      "label": "j6",
+      "kind": "component",
+      "index": 7,
+      "classes": [
+        "JointMotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "joint_encoders",
+      "label": "joint_encoders",
+      "kind": "component",
+      "index": 8,
+      "classes": [
+        "Encoder",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "light_curtain",
+      "label": "light_curtain",
+      "kind": "component",
+      "index": 9,
+      "classes": [
+        "LightCurtain",
+        "SafetyDevice",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "safety",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "motion_planner",
+      "label": "motion_planner",
+      "kind": "component",
+      "index": 10,
+      "classes": [
+        "Planner",
+        "Service",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "service",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "robot_controller",
+      "label": "robot_controller",
+      "kind": "component",
+      "index": 11,
+      "classes": [
+        "Controller",
+        "Service",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "service",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "servo_drive",
+      "label": "servo_drive",
+      "kind": "component",
+      "index": 12,
+      "classes": [
+        "PowerSource",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "power",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "wrist_camera",
+      "label": "wrist_camera",
+      "kind": "component",
+      "index": 13,
+      "classes": [
+        "Camera",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "servo_power",
+      "label": "servo_power",
+      "kind": "resource",
+      "index": 14,
+      "classes": [
+        "ElectricalPower",
+        "Resource",
+        "Entity"
+      ]
+    },
+    {
+      "id": "contact_sensing",
+      "label": "contact_sensing",
+      "kind": "capability",
+      "index": 15,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "joint_feedback",
+      "label": "joint_feedback",
+      "kind": "capability",
+      "index": 16,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "safeguarding",
+      "label": "safeguarding",
+      "kind": "capability",
+      "index": 17,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "grasping",
+      "label": "grasping",
+      "kind": "capability",
+      "index": 18,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "arm_motion",
+      "label": "arm_motion",
+      "kind": "capability",
+      "index": 19,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "vision",
+      "label": "vision",
+      "kind": "capability",
+      "index": 20,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "pick_and_place",
+      "label": "pick_and_place",
+      "kind": "capability",
+      "index": 21,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "ft_sensor->contact_sensing:requires_all",
+      "source": "ft_sensor",
+      "target": "contact_sensing",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "joint_encoders->joint_feedback:requires_all",
+      "source": "joint_encoders",
+      "target": "joint_feedback",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "light_curtain->safeguarding:requires_all",
+      "source": "light_curtain",
+      "target": "safeguarding",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "servo_drive->servo_power:provides",
+      "source": "servo_drive",
+      "target": "servo_power",
+      "relation": "provides",
+      "combine": "any"
+    },
+    {
+      "id": "servo_power->gripper:consumes",
+      "source": "servo_power",
+      "target": "gripper",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "gripper->grasping:requires_all",
+      "source": "gripper",
+      "target": "grasping",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "servo_power->j1:consumes",
+      "source": "servo_power",
+      "target": "j1",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "servo_power->j2:consumes",
+      "source": "servo_power",
+      "target": "j2",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "servo_power->j3:consumes",
+      "source": "servo_power",
+      "target": "j3",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "servo_power->j4:consumes",
+      "source": "servo_power",
+      "target": "j4",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "servo_power->j5:consumes",
+      "source": "servo_power",
+      "target": "j5",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "servo_power->j6:consumes",
+      "source": "servo_power",
+      "target": "j6",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "j1->arm_motion:requires_all",
+      "source": "j1",
+      "target": "arm_motion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "j2->arm_motion:requires_all",
+      "source": "j2",
+      "target": "arm_motion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "j3->arm_motion:requires_all",
+      "source": "j3",
+      "target": "arm_motion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "j4->arm_motion:requires_all",
+      "source": "j4",
+      "target": "arm_motion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "j5->arm_motion:requires_all",
+      "source": "j5",
+      "target": "arm_motion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "j6->arm_motion:requires_all",
+      "source": "j6",
+      "target": "arm_motion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "joint_feedback->arm_motion:requires_all",
+      "source": "joint_feedback",
+      "target": "arm_motion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "robot_controller->arm_motion:requires_all",
+      "source": "robot_controller",
+      "target": "arm_motion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "wrist_camera->vision:requires_all",
+      "source": "wrist_camera",
+      "target": "vision",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "arm_motion->pick_and_place:requires_all",
+      "source": "arm_motion",
+      "target": "pick_and_place",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "grasping->pick_and_place:requires_all",
+      "source": "grasping",
+      "target": "pick_and_place",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "motion_planner->pick_and_place:requires_all",
+      "source": "motion_planner",
+      "target": "pick_and_place",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "vision->pick_and_place:requires_all",
+      "source": "vision",
+      "target": "pick_and_place",
+      "relation": "requires_all",
+      "combine": "all"
+    }
+  ],
+  "evaluation_order": [
+    "ft_sensor",
+    "contact_sensing",
+    "joint_encoders",
+    "joint_feedback",
+    "light_curtain",
+    "motion_planner",
+    "robot_controller",
+    "safeguarding",
+    "servo_drive",
+    "servo_power",
+    "gripper",
+    "grasping",
+    "j1",
+    "j2",
+    "j3",
+    "j4",
+    "j5",
+    "j6",
+    "arm_motion",
+    "wrist_camera",
+    "vision",
+    "pick_and_place"
+  ],
+  "plan": [
+    {
+      "node": "ft_sensor",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "contact_sensing",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "ft_sensor"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "joint_encoders",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "joint_feedback",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "joint_encoders"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "light_curtain",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "motion_planner",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "robot_controller",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "safeguarding",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "light_curtain"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "servo_drive",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "servo_power",
+      "observed": false,
+      "groups": [
+        {
+          "property": "provides",
+          "combine": "any",
+          "inputs": [
+            "servo_drive"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "gripper",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "servo_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "grasping",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "gripper"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "j1",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "servo_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "j2",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "servo_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "j3",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "servo_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "j4",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "servo_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "j5",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "servo_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "j6",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "servo_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "arm_motion",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "j1",
+            "j2",
+            "j3",
+            "j4",
+            "j5",
+            "j6",
+            "joint_feedback",
+            "robot_controller"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "wrist_camera",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "vision",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "wrist_camera"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "pick_and_place",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "arm_motion",
+            "grasping",
+            "motion_planner",
+            "vision"
+          ]
+        }
+      ]
+    }
+  ],
+  "command_law": {
+    "gate": "pick_and_place",
+    "maxSpeedMmS": 500,
+    "nominalReason": 0,
+    "onLoss": {
+      "action": "zero_velocity_target",
+      "reason": 1
+    },
+    "degraded": [
+      {
+        "whenLost": "safeguarding",
+        "action": "protective_stop",
+        "reason": 5,
+        "limitMmS": 0,
+        "zero": true
+      },
+      {
+        "whenLost": "contact_sensing",
+        "action": "speed_limit",
+        "reason": 2,
+        "limitMmS": 150,
+        "zero": false
+      }
+    ],
+    "reasons": {
+      "0": "nominal",
+      "1": "zero_velocity_target",
+      "2": "speed_limit",
+      "3": "hold_position",
+      "4": "emergency_land",
+      "5": "protective_stop"
+    }
+  },
+  "limits": {
+    "max_components": 32,
+    "max_nodes": 64,
+    "max_speed_mm_s": 500,
+    "ipc_timeout_ms": 20
+  }
+}

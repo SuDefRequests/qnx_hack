@@ -1,0 +1,1099 @@
+{
+  "spec_hash": "dcb48956728be1e436ea3540cb59949d0a3f56b898ee98c073d59e6bfbbd9462",
+  "types": {
+    "battery": [
+      "Battery",
+      "PowerSource",
+      "Component",
+      "Entity"
+    ],
+    "contactor": [
+      "Contactor",
+      "PowerSource",
+      "Component",
+      "Entity"
+    ],
+    "drive_left": [
+      "DriveMotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "drive_right": [
+      "DriveMotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "estop": [
+      "EmergencyStop",
+      "SafetyDevice",
+      "Component",
+      "Entity"
+    ],
+    "front_camera": [
+      "Camera",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "gnss": [
+      "PositioningSensor",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "imu": [
+      "InertialSensor",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "lidar": [
+      "RangeSensor",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "mcu": [
+      "Controller",
+      "Service",
+      "Component",
+      "Entity"
+    ],
+    "nav_planner": [
+      "Planner",
+      "Service",
+      "Component",
+      "Entity"
+    ],
+    "wheel_encoders": [
+      "Encoder",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "main_power": [
+      "ElectricalPower",
+      "Resource",
+      "Entity"
+    ],
+    "motor_power": [
+      "ElectricalPower",
+      "Resource",
+      "Entity"
+    ],
+    "serial_link": [
+      "DataLink",
+      "Resource",
+      "Entity"
+    ],
+    "localization": [
+      "Capability",
+      "Entity"
+    ],
+    "locomotion": [
+      "Capability",
+      "Entity"
+    ],
+    "navigation": [
+      "Capability",
+      "Entity"
+    ],
+    "obstacle_detection": [
+      "Capability",
+      "Entity"
+    ],
+    "odometry": [
+      "Capability",
+      "Entity"
+    ],
+    "safety_circuit": [
+      "Capability",
+      "Entity"
+    ]
+  },
+  "triples": [
+    {
+      "s": "battery",
+      "p": "provides",
+      "o": "main_power",
+      "inferred": false
+    },
+    {
+      "s": "contactor",
+      "p": "consumes",
+      "o": "main_power",
+      "inferred": false
+    },
+    {
+      "s": "contactor",
+      "p": "provides",
+      "o": "motor_power",
+      "inferred": false
+    },
+    {
+      "s": "drive_left",
+      "p": "consumes",
+      "o": "motor_power",
+      "inferred": false
+    },
+    {
+      "s": "drive_left",
+      "p": "consumes",
+      "o": "serial_link",
+      "inferred": false
+    },
+    {
+      "s": "drive_right",
+      "p": "consumes",
+      "o": "motor_power",
+      "inferred": false
+    },
+    {
+      "s": "drive_right",
+      "p": "consumes",
+      "o": "serial_link",
+      "inferred": false
+    },
+    {
+      "s": "localization",
+      "p": "requires_all",
+      "o": "odometry",
+      "inferred": false
+    },
+    {
+      "s": "localization",
+      "p": "requires_any",
+      "o": "gnss",
+      "inferred": false
+    },
+    {
+      "s": "localization",
+      "p": "requires_any",
+      "o": "lidar",
+      "inferred": false
+    },
+    {
+      "s": "locomotion",
+      "p": "requires_all",
+      "o": "drive_left",
+      "inferred": false
+    },
+    {
+      "s": "locomotion",
+      "p": "requires_all",
+      "o": "drive_right",
+      "inferred": false
+    },
+    {
+      "s": "mcu",
+      "p": "provides",
+      "o": "serial_link",
+      "inferred": false
+    },
+    {
+      "s": "navigation",
+      "p": "requires_all",
+      "o": "localization",
+      "inferred": false
+    },
+    {
+      "s": "navigation",
+      "p": "requires_all",
+      "o": "locomotion",
+      "inferred": false
+    },
+    {
+      "s": "navigation",
+      "p": "requires_all",
+      "o": "nav_planner",
+      "inferred": false
+    },
+    {
+      "s": "obstacle_detection",
+      "p": "requires_any",
+      "o": "front_camera",
+      "inferred": false
+    },
+    {
+      "s": "obstacle_detection",
+      "p": "requires_any",
+      "o": "lidar",
+      "inferred": false
+    },
+    {
+      "s": "odometry",
+      "p": "requires_all",
+      "o": "imu",
+      "inferred": false
+    },
+    {
+      "s": "odometry",
+      "p": "requires_all",
+      "o": "wheel_encoders",
+      "inferred": false
+    },
+    {
+      "s": "safety_circuit",
+      "p": "requires_all",
+      "o": "estop",
+      "inferred": false
+    },
+    {
+      "s": "wheel_encoders",
+      "p": "consumes",
+      "o": "serial_link",
+      "inferred": false
+    },
+    {
+      "s": "drive_left",
+      "p": "required_by_all",
+      "o": "locomotion",
+      "inferred": true
+    },
+    {
+      "s": "drive_right",
+      "p": "required_by_all",
+      "o": "locomotion",
+      "inferred": true
+    },
+    {
+      "s": "estop",
+      "p": "required_by_all",
+      "o": "safety_circuit",
+      "inferred": true
+    },
+    {
+      "s": "front_camera",
+      "p": "required_by_any",
+      "o": "obstacle_detection",
+      "inferred": true
+    },
+    {
+      "s": "gnss",
+      "p": "required_by_any",
+      "o": "localization",
+      "inferred": true
+    },
+    {
+      "s": "imu",
+      "p": "required_by_all",
+      "o": "odometry",
+      "inferred": true
+    },
+    {
+      "s": "lidar",
+      "p": "required_by_any",
+      "o": "localization",
+      "inferred": true
+    },
+    {
+      "s": "lidar",
+      "p": "required_by_any",
+      "o": "obstacle_detection",
+      "inferred": true
+    },
+    {
+      "s": "localization",
+      "p": "required_by_all",
+      "o": "navigation",
+      "inferred": true
+    },
+    {
+      "s": "locomotion",
+      "p": "required_by_all",
+      "o": "navigation",
+      "inferred": true
+    },
+    {
+      "s": "main_power",
+      "p": "consumed_by",
+      "o": "contactor",
+      "inferred": true
+    },
+    {
+      "s": "main_power",
+      "p": "provided_by",
+      "o": "battery",
+      "inferred": true
+    },
+    {
+      "s": "motor_power",
+      "p": "consumed_by",
+      "o": "drive_left",
+      "inferred": true
+    },
+    {
+      "s": "motor_power",
+      "p": "consumed_by",
+      "o": "drive_right",
+      "inferred": true
+    },
+    {
+      "s": "motor_power",
+      "p": "provided_by",
+      "o": "contactor",
+      "inferred": true
+    },
+    {
+      "s": "nav_planner",
+      "p": "required_by_all",
+      "o": "navigation",
+      "inferred": true
+    },
+    {
+      "s": "odometry",
+      "p": "required_by_all",
+      "o": "localization",
+      "inferred": true
+    },
+    {
+      "s": "serial_link",
+      "p": "consumed_by",
+      "o": "drive_left",
+      "inferred": true
+    },
+    {
+      "s": "serial_link",
+      "p": "consumed_by",
+      "o": "drive_right",
+      "inferred": true
+    },
+    {
+      "s": "serial_link",
+      "p": "consumed_by",
+      "o": "wheel_encoders",
+      "inferred": true
+    },
+    {
+      "s": "serial_link",
+      "p": "provided_by",
+      "o": "mcu",
+      "inferred": true
+    },
+    {
+      "s": "wheel_encoders",
+      "p": "required_by_all",
+      "o": "odometry",
+      "inferred": true
+    }
+  ],
+  "upstream": {
+    "battery": [],
+    "estop": [],
+    "front_camera": [],
+    "gnss": [],
+    "imu": [],
+    "lidar": [],
+    "main_power": [
+      "battery"
+    ],
+    "contactor": [
+      "battery",
+      "main_power"
+    ],
+    "mcu": [],
+    "motor_power": [
+      "battery",
+      "main_power",
+      "contactor"
+    ],
+    "nav_planner": [],
+    "obstacle_detection": [
+      "front_camera",
+      "lidar"
+    ],
+    "safety_circuit": [
+      "estop"
+    ],
+    "serial_link": [
+      "mcu"
+    ],
+    "drive_left": [
+      "battery",
+      "main_power",
+      "contactor",
+      "mcu",
+      "motor_power",
+      "serial_link"
+    ],
+    "drive_right": [
+      "battery",
+      "main_power",
+      "contactor",
+      "mcu",
+      "motor_power",
+      "serial_link"
+    ],
+    "locomotion": [
+      "battery",
+      "main_power",
+      "contactor",
+      "mcu",
+      "motor_power",
+      "serial_link",
+      "drive_left",
+      "drive_right"
+    ],
+    "wheel_encoders": [
+      "mcu",
+      "serial_link"
+    ],
+    "odometry": [
+      "imu",
+      "mcu",
+      "serial_link",
+      "wheel_encoders"
+    ],
+    "localization": [
+      "gnss",
+      "imu",
+      "lidar",
+      "mcu",
+      "serial_link",
+      "wheel_encoders",
+      "odometry"
+    ],
+    "navigation": [
+      "battery",
+      "gnss",
+      "imu",
+      "lidar",
+      "main_power",
+      "contactor",
+      "mcu",
+      "motor_power",
+      "nav_planner",
+      "serial_link",
+      "drive_left",
+      "drive_right",
+      "locomotion",
+      "wheel_encoders",
+      "odometry",
+      "localization"
+    ]
+  },
+  "downstream": {
+    "battery": [
+      "main_power",
+      "contactor",
+      "motor_power",
+      "drive_left",
+      "drive_right",
+      "locomotion",
+      "navigation"
+    ],
+    "estop": [
+      "safety_circuit"
+    ],
+    "front_camera": [
+      "obstacle_detection"
+    ],
+    "gnss": [
+      "localization",
+      "navigation"
+    ],
+    "imu": [
+      "odometry",
+      "localization",
+      "navigation"
+    ],
+    "lidar": [
+      "obstacle_detection",
+      "localization",
+      "navigation"
+    ],
+    "main_power": [
+      "contactor",
+      "motor_power",
+      "drive_left",
+      "drive_right",
+      "locomotion",
+      "navigation"
+    ],
+    "contactor": [
+      "motor_power",
+      "drive_left",
+      "drive_right",
+      "locomotion",
+      "navigation"
+    ],
+    "mcu": [
+      "serial_link",
+      "drive_left",
+      "drive_right",
+      "locomotion",
+      "wheel_encoders",
+      "odometry",
+      "localization",
+      "navigation"
+    ],
+    "motor_power": [
+      "drive_left",
+      "drive_right",
+      "locomotion",
+      "navigation"
+    ],
+    "nav_planner": [
+      "navigation"
+    ],
+    "obstacle_detection": [],
+    "safety_circuit": [],
+    "serial_link": [
+      "drive_left",
+      "drive_right",
+      "locomotion",
+      "wheel_encoders",
+      "odometry",
+      "localization",
+      "navigation"
+    ],
+    "drive_left": [
+      "locomotion",
+      "navigation"
+    ],
+    "drive_right": [
+      "locomotion",
+      "navigation"
+    ],
+    "locomotion": [
+      "navigation"
+    ],
+    "wheel_encoders": [
+      "odometry",
+      "localization",
+      "navigation"
+    ],
+    "odometry": [
+      "localization",
+      "navigation"
+    ],
+    "localization": [
+      "navigation"
+    ],
+    "navigation": []
+  },
+  "singleFailures": [
+    {
+      "component": "battery",
+      "lost": [
+        "battery",
+        "contactor",
+        "drive_left",
+        "drive_right",
+        "main_power",
+        "motor_power",
+        "locomotion",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "contactor",
+      "lost": [
+        "contactor",
+        "drive_left",
+        "drive_right",
+        "motor_power",
+        "locomotion",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "drive_left",
+      "lost": [
+        "drive_left",
+        "locomotion",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "drive_right",
+      "lost": [
+        "drive_right",
+        "locomotion",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "estop",
+      "lost": [
+        "estop",
+        "safety_circuit"
+      ],
+      "action": "protective_stop",
+      "targetMmS": 0
+    },
+    {
+      "component": "front_camera",
+      "lost": [
+        "front_camera"
+      ],
+      "action": "nominal",
+      "targetMmS": 600
+    },
+    {
+      "component": "gnss",
+      "lost": [
+        "gnss"
+      ],
+      "action": "nominal",
+      "targetMmS": 600
+    },
+    {
+      "component": "imu",
+      "lost": [
+        "imu",
+        "odometry",
+        "localization",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "lidar",
+      "lost": [
+        "lidar"
+      ],
+      "action": "nominal",
+      "targetMmS": 600
+    },
+    {
+      "component": "mcu",
+      "lost": [
+        "drive_left",
+        "drive_right",
+        "mcu",
+        "wheel_encoders",
+        "serial_link",
+        "locomotion",
+        "odometry",
+        "localization",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "nav_planner",
+      "lost": [
+        "nav_planner",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    },
+    {
+      "component": "wheel_encoders",
+      "lost": [
+        "wheel_encoders",
+        "odometry",
+        "localization",
+        "navigation"
+      ],
+      "action": "zero_velocity_target",
+      "targetMmS": 0
+    }
+  ],
+  "detection": [
+    {
+      "component": "battery",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "battery",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "battery",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "battery",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "battery",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "battery",
+      "failureMode": "depleted",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "contactor",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "contactor",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "contactor",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "contactor",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "contactor",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "contactor",
+      "failureMode": "depleted",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "drive_left",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "drive_left",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "drive_left",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "drive_left",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "drive_left",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "drive_right",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "drive_right",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "drive_right",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "drive_right",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "drive_right",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "estop",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "estop",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "estop",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "estop",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "estop",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "estop",
+      "failureMode": "triggered",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "front_camera",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "front_camera",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "front_camera",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "front_camera",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "front_camera",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "gnss",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "gnss",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "gnss",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "gnss",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "gnss",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "imu",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "imu",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "imu",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "imu",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "imu",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "lidar",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "lidar",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "lidar",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "lidar",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "lidar",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "mcu",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "mcu",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "mcu",
+      "failureMode": "delay",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "mcu",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "mcu",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "mcu",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "nav_planner",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "nav_planner",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "nav_planner",
+      "failureMode": "delay",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "nav_planner",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "nav_planner",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "nav_planner",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "wheel_encoders",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "wheel_encoders",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "wheel_encoders",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "wheel_encoders",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "wheel_encoders",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    }
+  ]
+}

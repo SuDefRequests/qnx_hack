@@ -32,7 +32,7 @@ export function fakeBridge(spec: MachineSpec, graph: MachineGraph, opts: FakeBri
   const local = new LocalPolicy(spec, graph);
   const ncomp = graph.componentOrder.length;
   const sockets = new Set<net.Socket>();
-  const state = { steps: 0 };
+  const state = { steps: 0, stalled: false };
   const server = net.createServer((sock) => {
     sockets.add(sock);
     sock.on("close", () => sockets.delete(sock));
@@ -48,11 +48,19 @@ export function fakeBridge(spec: MachineSpec, graph: MachineGraph, opts: FakeBri
           sock.write(`HELLO 2 ${opts.hash ?? graph.specHash} test-bridge\n`);
         } else if (line === "SYS") {
           sock.write(opts.noSys ? "ERR 0 6 0\n" : "SYS FakeOS 0.0 x86_64 fake-node\n");
+        } else if (line === "STALL" || line === "RESUME") {
+          // Mirrors aion_bridge -F: the supervisor is stopped, so every STEP times out.
+          state.stalled = line === "STALL";
+          sock.write(`${state.stalled ? "STALLED" : "RESUMED"} 4242\n`);
         } else if (line === "QUIT") {
           sock.end();
         } else if (line.startsWith("STEP ")) {
           state.steps += 1;
           const t = line.split(" ").slice(1).map(Number);
+          if (state.stalled) {
+            sock.write(`ERR ${t[0]} 2 20000000\n`);
+            continue;
+          }
           const [id, tick, mask] = t;
           const reply = local.step({
             requestId: id,

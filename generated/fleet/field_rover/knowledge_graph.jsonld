@@ -1,0 +1,246 @@
+{
+  "@context": {
+    "aion": "urn:aion:ontology:core:",
+    "m": "urn:aion:machine:field_rover:"
+  },
+  "@id": "urn:aion:machine:field_rover",
+  "aion:conformsTo": {
+    "@id": "urn:aion:ontology:core"
+  },
+  "aion:ontologyVersion": "1.1.0",
+  "aion:specHash": "dcb48956728be1e436ea3540cb59949d0a3f56b898ee98c073d59e6bfbbd9462",
+  "aion:stepMs": 20,
+  "@graph": [
+    {
+      "@id": "m:battery",
+      "@type": "aion:Battery",
+      "aion:max_age_ticks": 10,
+      "aion:label": "Traction battery",
+      "aion:provides": [
+        {
+          "@id": "m:main_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:contactor",
+      "@type": "aion:Contactor",
+      "aion:max_age_ticks": 5,
+      "aion:label": "Main contactor",
+      "aion:consumes": [
+        {
+          "@id": "m:main_power"
+        }
+      ],
+      "aion:provides": [
+        {
+          "@id": "m:motor_power"
+        }
+      ]
+    },
+    {
+      "@id": "m:drive_left",
+      "@type": "aion:DriveMotor",
+      "aion:max_age_ticks": 5,
+      "aion:label": "Left track motor",
+      "aion:consumes": [
+        {
+          "@id": "m:motor_power"
+        },
+        {
+          "@id": "m:serial_link"
+        }
+      ]
+    },
+    {
+      "@id": "m:drive_right",
+      "@type": "aion:DriveMotor",
+      "aion:max_age_ticks": 5,
+      "aion:label": "Right track motor",
+      "aion:consumes": [
+        {
+          "@id": "m:motor_power"
+        },
+        {
+          "@id": "m:serial_link"
+        }
+      ]
+    },
+    {
+      "@id": "m:estop",
+      "@type": "aion:EmergencyStop",
+      "aion:max_age_ticks": 3,
+      "aion:label": "Emergency-stop circuit"
+    },
+    {
+      "@id": "m:front_camera",
+      "@type": "aion:Camera",
+      "aion:max_age_ticks": 5
+    },
+    {
+      "@id": "m:gnss",
+      "@type": "aion:PositioningSensor",
+      "aion:max_age_ticks": 10,
+      "aion:label": "GNSS receiver"
+    },
+    {
+      "@id": "m:imu",
+      "@type": "aion:InertialSensor",
+      "aion:max_age_ticks": 3
+    },
+    {
+      "@id": "m:lidar",
+      "@type": "aion:RangeSensor",
+      "aion:max_age_ticks": 5,
+      "aion:label": "3D LiDAR"
+    },
+    {
+      "@id": "m:mcu",
+      "@type": "aion:Controller",
+      "aion:max_age_ticks": 3,
+      "aion:label": "Motor-control MCU (serial link to the drive and encoders)",
+      "aion:provides": [
+        {
+          "@id": "m:serial_link"
+        }
+      ]
+    },
+    {
+      "@id": "m:nav_planner",
+      "@type": "aion:Planner",
+      "aion:max_age_ticks": 2
+    },
+    {
+      "@id": "m:wheel_encoders",
+      "@type": "aion:Encoder",
+      "aion:max_age_ticks": 3,
+      "aion:label": "Wheel encoders (read by the MCU)",
+      "aion:consumes": [
+        {
+          "@id": "m:serial_link"
+        }
+      ]
+    },
+    {
+      "@id": "m:main_power",
+      "@type": "aion:ElectricalPower"
+    },
+    {
+      "@id": "m:motor_power",
+      "@type": "aion:ElectricalPower"
+    },
+    {
+      "@id": "m:serial_link",
+      "@type": "aion:DataLink"
+    },
+    {
+      "@id": "m:localization",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:odometry"
+        }
+      ],
+      "aion:requires_any": [
+        {
+          "@id": "m:gnss"
+        },
+        {
+          "@id": "m:lidar"
+        }
+      ]
+    },
+    {
+      "@id": "m:locomotion",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:drive_left"
+        },
+        {
+          "@id": "m:drive_right"
+        }
+      ]
+    },
+    {
+      "@id": "m:navigation",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:localization"
+        },
+        {
+          "@id": "m:locomotion"
+        },
+        {
+          "@id": "m:nav_planner"
+        }
+      ]
+    },
+    {
+      "@id": "m:obstacle_detection",
+      "@type": "aion:Capability",
+      "aion:requires_any": [
+        {
+          "@id": "m:front_camera"
+        },
+        {
+          "@id": "m:lidar"
+        }
+      ]
+    },
+    {
+      "@id": "m:odometry",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:imu"
+        },
+        {
+          "@id": "m:wheel_encoders"
+        }
+      ]
+    },
+    {
+      "@id": "m:safety_circuit",
+      "@type": "aion:Capability",
+      "aion:requires_all": [
+        {
+          "@id": "m:estop"
+        }
+      ]
+    },
+    {
+      "@id": "m:control",
+      "@type": "aion:ControlLaw",
+      "aion:gate": {
+        "@id": "m:navigation"
+      },
+      "aion:onLoss": {
+        "@id": "aion:zero_velocity_target"
+      },
+      "aion:maxSpeedMmS": 600,
+      "aion:ipcTimeoutMs": 20,
+      "aion:degraded": [
+        {
+          "aion:whenLost": {
+            "@id": "m:safety_circuit"
+          },
+          "aion:action": {
+            "@id": "aion:protective_stop"
+          },
+          "aion:speed_limit_mm_s": 0
+        },
+        {
+          "aion:whenLost": {
+            "@id": "m:obstacle_detection"
+          },
+          "aion:action": {
+            "@id": "aion:speed_limit"
+          },
+          "aion:speed_limit_mm_s": 200
+        }
+      ]
+    }
+  ]
+}

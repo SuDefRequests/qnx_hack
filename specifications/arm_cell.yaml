@@ -1,0 +1,54 @@
+# Knowledge graph of a six-axis pick-and-place arm cell, written in the aion-core ontology.
+# The control variable is the tool-centre-point (TCP) speed along the planned path.
+schema_version: 2
+ontology: aion-core@1
+machine: arm_cell
+step_ms: 20
+
+components:
+  j1: {class: JointMotor, max_age_ticks: 3, consumes: [servo_power], label: "J1 base rotation"}
+  j2: {class: JointMotor, max_age_ticks: 3, consumes: [servo_power], label: "J2 shoulder"}
+  j3: {class: JointMotor, max_age_ticks: 3, consumes: [servo_power], label: "J3 elbow"}
+  j4: {class: JointMotor, max_age_ticks: 3, consumes: [servo_power], label: "J4 wrist roll"}
+  j5: {class: JointMotor, max_age_ticks: 3, consumes: [servo_power], label: "J5 wrist pitch"}
+  j6: {class: JointMotor, max_age_ticks: 3, consumes: [servo_power], label: "J6 flange"}
+  joint_encoders: {class: Encoder, max_age_ticks: 2, label: "Absolute encoders on all six joints"}
+  servo_drive: {class: PowerSource, max_age_ticks: 5, provides: [servo_power], label: "Servo drive DC bus"}
+  gripper: {class: Gripper, max_age_ticks: 5, consumes: [servo_power], label: "Parallel-jaw gripper"}
+  ft_sensor: {class: ForceSensor, max_age_ticks: 2, label: "Six-axis force/torque sensor at the flange"}
+  wrist_camera: {class: Camera, max_age_ticks: 5, label: "Wrist RGB-D camera"}
+  light_curtain: {class: LightCurtain, max_age_ticks: 3, label: "Cell entry light curtain"}
+  robot_controller: {class: Controller, max_age_ticks: 2, label: "Joint servo controller"}
+  motion_planner: {class: Planner, max_age_ticks: 3, label: "Pick-and-place motion planner"}
+
+resources:
+  servo_power: {class: ElectricalPower}
+
+capabilities:
+  joint_feedback:
+    requires_all: [joint_encoders]
+  arm_motion:
+    requires_all: [j1, j2, j3, j4, j5, j6, joint_feedback, robot_controller]
+  grasping:
+    requires_all: [gripper]
+  vision:
+    requires_all: [wrist_camera]
+  pick_and_place:
+    requires_all: [arm_motion, grasping, motion_planner, vision]
+    description: "The cell can execute its pick-and-place cycle"
+  contact_sensing:
+    requires_all: [ft_sensor]
+  safeguarding:
+    requires_all: [light_curtain]
+
+control:
+  requires: pick_and_place
+  on_loss: zero_velocity_target
+  max_speed_mm_s: 500
+  ipc_timeout_ms: 20
+  degraded:
+    - when_lost: safeguarding
+      action: protective_stop
+    - when_lost: contact_sensing
+      action: speed_limit
+      speed_limit_mm_s: 150

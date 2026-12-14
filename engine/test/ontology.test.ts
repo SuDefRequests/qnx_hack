@@ -8,6 +8,7 @@ import {
   commandFor,
   compareRuns,
   compileMachine,
+  evaluate,
   CORE_ONTOLOGY,
   DEFAULT_SPEC_YAML,
   explainLoss,
@@ -22,7 +23,7 @@ import {
   rootFaults,
   simulateRun,
 } from "../src/index.ts";
-import type { FaultWindow, MachineGraph } from "../src/index.ts";
+import type { FaultWindow, MachineGraph, MachineSpec, Samples } from "../src/index.ts";
 import { CORE_ONTOLOGY_YAML } from "../src/ontology-core.ts";
 
 const lf = (s: string) => s.replace(/\r\n/g, "\n");
@@ -129,6 +130,9 @@ describe("deterministic inference", () => {
     expect(det("motor", "unavailable")).toBe(0);
     expect(det("lidar", "delay")).toBeUndefined();
     expect(det("planner", "delay")).toBe(2);
+    // latency lags samples by 3 +- 2 ticks: the imu (max age 3) is caught, the lidar (5) never is.
+    expect(det("lidar", "latency")).toBeNull();
+    expect(det("imu", "latency")).toBeGreaterThanOrEqual(0);
   });
 
   it("predicted detection latency matches the simulated revocation tick", async () => {
@@ -136,8 +140,9 @@ describe("deterministic inference", () => {
     const inf = inferKnowledge(spec, graph, CORE_ONTOLOGY);
     for (const d of inf.detection.filter((x) => ["lidar", "imu", "planner", "motor", "battery"].includes(x.component))) {
       const run = simulateRun({ runId: `t-${d.component}-${d.failureMode}`, label: "d", spec, graph, faults: [{ node: d.component, kind: d.failureMode, startTick: 200, endTick: 300 }] });
-      const lost = run.outputs.find((o) => o.tick >= 200 && !bit(graph, o.availableMask, d.component))!.tick;
-      expect(lost - 200, `${d.component} ${d.failureMode}`).toBe(d.detectionTicks);
+      const lost = run.outputs.find((o) => o.tick >= 200 && o.tick < 300 && !bit(graph, o.availableMask, d.component))?.tick;
+      // null: a lag that never exceeds max_age_ticks is never detected.
+      expect(lost === undefined ? null : lost - 200, `${d.component} ${d.failureMode}`).toBe(d.detectionTicks);
     }
   });
 });
@@ -242,5 +247,67 @@ describe("CHRONOS temporal knowledge graph", () => {
     expect(cmp.fork.distanceMm).toBeGreaterThan(cmp.parent.distanceMm);
     expect(planCounterfactual(run, { kind: "repair_at", fault: 0, tick: 400 })).toBeNull();
     expect(planCounterfactual(run, { kind: "remove_fault", fault: 0 })!.faults).toEqual([]);
+  });
+});
+
+describe("fleet machines (stopping fallbacks override the gate)", () => {
+  const load = async (file: string) => {
+    const { FLEET_SPEC_YAML } = await import("../src/fleet-data.ts");
+    const out = await compileMachine(FLEET_SPEC_YAML[file]);
+    expect(out.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    return { spec: out.spec!, graph: out.graph! };
+  };
+  const fresh = (spec: MachineSpec, t: number): Samples => Object.fromEntries(spec.components.map((c) => [c.id, { valid: true, lastTick: t, source: "live" as const }]));
+
+  it("quadcopter: rotor loss lands, GPS loss holds position", async () => {
+    const { spec, graph } = await load("quadcopter.yaml");
+    const rotor = fresh(spec, 100);
+    rotor.rotor_3 = { valid: false, lastTick: 99, source: "invalid" };
+    expect(evaluate(spec, graph, rotor, 100, 800)).toMatchObject({ targetMmS: 0, action: "emergency_land", reason: 4 });
+    const gps = fresh(spec, 100);
+    gps.gps = { valid: false, lastTick: 99, source: "invalid" };
+    expect(evaluate(spec, graph, gps, 100, 800)).toMatchObject({ targetMmS: 0, action: "hold_position", reason: 3 });
+    // The barometer backs up altitude estimation, so losing it alone changes nothing.
+    const baro = fresh(spec, 100);
+    baro.barometer = { valid: false, lastTick: 99, source: "invalid" };
+    expect(evaluate(spec, graph, baro, 100, 800)).toMatchObject({ targetMmS: 800, action: "nominal" });
+  });
+
+  it("arm cell: light curtain trips a protective stop even when the gate is also lost", async () => {
+    const { spec, graph } = await load("arm_cell.yaml");
+    const s = fresh(spec, 50);
+    s.light_curtain = { valid: false, lastTick: 49, source: "invalid" };
+    s.j3 = { valid: false, lastTick: 49, source: "invalid" };
+    expect(evaluate(spec, graph, s, 50, 500)).toMatchObject({ targetMmS: 0, action: "protective_stop", reason: 5 });
+    const ft = fresh(spec, 50);
+    ft.ft_sensor = { valid: false, lastTick: 49, source: "invalid" };
+    expect(evaluate(spec, graph, ft, 50, 500)).toMatchObject({ targetMmS: 150, action: "speed_limit" });
+  });
+
+  it("field rover: losing the MCU serial link stops the drive and odometry", async () => {
+    const { spec, graph } = await load("field_rover.yaml");
+    const s = fresh(spec, 10);
+    s.mcu = { valid: false, lastTick: 9, source: "invalid" };
+    const ev = evaluate(spec, graph, s, 10, 600);
+    expect(ev.ok).toMatchObject({ serial_link: false, drive_left: false, wheel_encoders: false, odometry: false, navigation: false, obstacle_detection: true });
+    expect(ev).toMatchObject({ targetMmS: 0, action: "zero_velocity_target" });
+  });
+});
+
+describe("fleet catalogue", () => {
+  it("every scenario fault applies to its machine, and every machine reaches its goal when nominal", async () => {
+    const { FLEET, fleetSpecYaml, scenariosFor, poseAt } = await import("../src/index.ts");
+    expect(FLEET.map((m) => m.id)).toEqual(["warehouse_bot", "arm_cell", "field_rover", "quadcopter"]);
+    expect(FLEET[0].mission.goalMm).toBe(6000);
+    for (const m of FLEET) {
+      const out = await compileMachine(fleetSpecYaml(m));
+      expect(out.ok, m.id).toBe(true);
+      for (const s of scenariosFor(m.id)) for (const f of s.faults) expect(checkFault(out.spec!, f), `${m.id} ${s.id}`).toBeNull();
+      const run = simulateRun({ runId: `t-${m.id}`, label: "n", spec: out.spec!, graph: out.graph!, faults: [], goalMm: m.mission.goalMm, maxTicks: m.mission.maxTicks });
+      expect(run.metrics.goalReached, m.id).toBe(true);
+      const end = poseAt(m.mission, m.mission.goalMm);
+      const last = m.mission.waypoints[m.mission.waypoints.length - 1];
+      expect([end.x, end.y, end.z].map((v) => +v.toFixed(3))).toEqual(last);
+    }
   });
 });

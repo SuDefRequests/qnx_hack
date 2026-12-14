@@ -1,0 +1,148 @@
+# The AION fleet: every machine is compiled from its knowledge graph (specifications/<id>.yaml)
+# into its own policy supervisor, and every supervisor runs on the QNX target behind its own
+# bridge port. Scenarios are fault schedules in ticks (the reference machine uses the
+# handbook scenarios in engine/src/scenarios.ts). Mission geometry maps the plant's path coordinate (mm travelled along the
+# planned path) to a pose for the digital twin; the plant goal is the path length.
+schema_version: 1
+machines:
+  - id: warehouse_bot
+    name: WarehouseBot AMR
+    kind: amr
+    spec: warehouse_bot.yaml
+    workspace: Warehouse Alpha
+    environment: warehouse
+    port: 7070
+    # The reference machine keeps the paths of the official experiments (E01-E09).
+    generated: generated
+    build: build
+    target_dir: /tmp/aion
+    supervisor_name: aion_supervisor
+    mission:
+      name: Aisle 3 transit
+      max_ticks: 500
+      waypoints: [[0, 0, 0], [6, 0, 0]]
+  - id: arm_cell
+    name: Six-axis arm cell
+    kind: arm
+    spec: arm_cell.yaml
+    workspace: Assembly Cell 2
+    environment: workcell
+    port: 7071
+    generated: generated/fleet/arm_cell
+    build: build/fleet/arm_cell
+    target_dir: /tmp/aion/fleet/arm_cell
+    supervisor_name: aion_sup_arm_cell
+    mission:
+      name: Pick and place, three passes
+      max_ticks: 600
+      # Tool-centre-point path in the robot base frame (m): pick, lift, transfer, place, and back.
+      waypoints:
+        - [0.45, -0.30, 0.10]
+        - [0.45, -0.30, 0.35]
+        - [0.35, 0.00, 0.55]
+        - [0.30, 0.35, 0.35]
+        - [0.30, 0.35, 0.10]
+        - [0.30, 0.35, 0.35]
+        - [0.35, 0.00, 0.55]
+        - [0.45, -0.30, 0.35]
+        - [0.45, -0.30, 0.10]
+        - [0.45, -0.30, 0.35]
+        - [0.35, 0.00, 0.55]
+        - [0.30, 0.35, 0.35]
+        - [0.30, 0.35, 0.10]
+    scenarios:
+      - {id: nominal, label: Nominal cycle, description: "All components fresh; the arm completes three pick-and-place passes.", faults: []}
+      - id: light_curtain_trip
+        label: Person enters the cell
+        description: "The light curtain trips at tick 150 and clears at 200: protective stop, then the cycle resumes."
+        faults: [{node: light_curtain, kind: triggered, start: 150, end: 200}]
+      - id: ft_sensor_dropout
+        label: Force/torque sensor dropout
+        description: "The F/T sensor freezes from tick 120 to 260; contact sensing is lost after 2 ticks and the TCP is capped at 150 mm/s."
+        faults: [{node: ft_sensor, kind: dropout, start: 120, end: 260}]
+      - id: j3_unavailable
+        label: Elbow drive fault
+        description: "J3 reports unavailable from tick 200 to 240: arm motion and pick-and-place are revoked and the arm stops."
+        faults: [{node: j3, kind: unavailable, start: 200, end: 240}]
+      - id: camera_latency
+        label: Delayed camera frames
+        description: "Wrist-camera frames lag 6 +- 2 ticks from tick 100 to 300; vision is lost whenever the lag exceeds 5 ticks."
+        faults: [{node: wrist_camera, kind: latency, start: 100, end: 300, delay: 6, jitter: 2}]
+      - id: servo_power_lost
+        label: Servo bus lost
+        description: "The servo drive reports unavailable from tick 180 to 220; servo_power is lost, so all joints and the gripper follow."
+        faults: [{node: servo_drive, kind: unavailable, start: 180, end: 220}]
+  - id: field_rover
+    name: Field rover (MCU drive)
+    kind: rover
+    spec: field_rover.yaml
+    workspace: Outdoor Test Site
+    environment: terrain
+    port: 7072
+    generated: generated/fleet/field_rover
+    build: build/fleet/field_rover
+    target_dir: /tmp/aion/fleet/field_rover
+    supervisor_name: aion_sup_field_rover
+    mission:
+      name: Survey transect
+      max_ticks: 700
+      waypoints: [[0, 0, 0], [2, 0.6, 0], [4, 0.2, 0], [5.5, 1.4, 0]]
+    scenarios:
+      - {id: nominal, label: Nominal transect, description: "All components fresh; the rover drives the survey transect.", faults: []}
+      - id: mcu_link_loss
+        label: MCU serial link lost
+        description: "The motor-control MCU stops answering from tick 200 to 260: serial_link is lost, so both drives and the wheel encoders follow."
+        faults: [{node: mcu, kind: unavailable, start: 200, end: 260}]
+      - id: gnss_dropout
+        label: GNSS dropout (LiDAR covers)
+        description: "GNSS freezes from tick 150 to 400; localization requires any of GNSS or LiDAR, so the rover keeps driving."
+        faults: [{node: gnss, kind: dropout, start: 150, end: 400}]
+      - id: gnss_and_lidar
+        label: GNSS and LiDAR lost
+        description: "GNSS freezes from 150 to 400 and the LiDAR from 200 to 260: localization is lost and the rover stops until the LiDAR returns."
+        faults: [{node: gnss, kind: dropout, start: 150, end: 400}, {node: lidar, kind: dropout, start: 200, end: 260}]
+      - id: estop_pressed
+        label: Emergency stop pressed
+        description: "The e-stop circuit trips from tick 250 to 300: protective stop."
+        faults: [{node: estop, kind: triggered, start: 250, end: 300}]
+      - id: battery_depleted
+        label: Battery below cutoff
+        description: "The BMS cuts the traction battery at tick 300: main_power, motor_power and both drives are lost for the rest of the run."
+        faults: [{node: battery, kind: depleted, start: 300, end: 700}]
+  - id: quadcopter
+    name: Inspection quadcopter
+    kind: drone
+    spec: quadcopter.yaml
+    workspace: Substation Inspection
+    environment: inspection
+    port: 7073
+    generated: generated/fleet/quadcopter
+    build: build/fleet/quadcopter
+    target_dir: /tmp/aion/fleet/quadcopter
+    supervisor_name: aion_sup_quadcopter
+    mission:
+      name: Inspection orbit
+      max_ticks: 900
+      waypoints: [[0, 0, 0], [0, 0, 2.5], [3.5, 0, 2.5], [3.5, 2.5, 2.5], [0, 2.5, 2.5]]
+    scenarios:
+      - {id: nominal, label: Nominal orbit, description: "All components fresh; the quadcopter climbs and flies the inspection orbit.", faults: []}
+      - id: gps_dropout
+        label: GPS dropout
+        description: "GPS freezes from tick 250 to 350: position hold is lost after 10 ticks and the vehicle holds position; the barometer keeps altitude estimation."
+        faults: [{node: gps, kind: dropout, start: 250, end: 350}]
+      - id: rotor_failure
+        label: Rotor 3 failure
+        description: "Rotor 3 reports unavailable from tick 400: propulsion and stable flight are lost and the emergency_land fallback takes over."
+        faults: [{node: rotor_3, kind: unavailable, start: 400, end: 900}]
+      - id: imu_latency
+        label: Delayed IMU samples
+        description: "IMU samples lag 3 +- 2 ticks from tick 200 to 300; attitude estimation is lost whenever the lag exceeds 2 ticks."
+        faults: [{node: imu, kind: latency, start: 200, end: 300, delay: 3, jitter: 2}]
+      - id: battery_depleted
+        label: Battery below cutoff
+        description: "The flight battery is cut at tick 500: esc_power and every rotor are lost, so the vehicle lands."
+        faults: [{node: battery, kind: depleted, start: 500, end: 900}]
+      - id: camera_invalid
+        label: Camera fault
+        description: "The inspection camera reports invalid from tick 300 to 340: imaging is lost and the vehicle holds position until it recovers."
+        faults: [{node: camera, kind: invalid, start: 300, end: 340}]

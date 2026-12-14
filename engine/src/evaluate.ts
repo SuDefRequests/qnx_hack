@@ -31,22 +31,28 @@ export function groupsHold(rule: EvalRule, ok: Record<string, boolean>): boolean
 }
 
 /**
- * The compiled control law. Gate lost -> the on-loss action (zero). Otherwise the
- * proposal is clamped to the machine maximum and every active fallback caps it;
- * the reported action is the active fallback with the lowest cap (first wins ties).
+ * The compiled control law, in precedence order:
+ * 1. an active fallback whose action commands zero (first declared wins): a
+ *    specific stop, such as a protective stop or an emergency landing, names the
+ *    reason even when the gate is lost too;
+ * 2. gate lost -> the on-loss action (zero);
+ * 3. otherwise the proposal is clamped to the machine maximum and every active
+ *    capping fallback caps it; the lowest cap names the reason (first wins ties).
  */
 export function commandFor(
   law: CommandLaw,
   ok: Record<string, boolean>,
   proposedMmS: number,
 ): { targetMmS: number; reason: number; action: string } {
+  const stop = law.degraded.find((f) => f.zero && ok[f.whenLost] !== true);
+  if (stop) return { targetMmS: 0, reason: stop.reason, action: stop.action };
   if (ok[law.gate] !== true) return { targetMmS: 0, reason: law.onLoss.reason, action: law.onLoss.action };
   let target = Math.max(0, Math.min(law.maxSpeedMmS, Math.round(proposedMmS)));
   let reason = law.nominalReason;
   let action = "nominal";
   let cap = Infinity;
   for (const f of law.degraded) {
-    if (ok[f.whenLost] === true || f.limitMmS >= cap) continue;
+    if (f.zero || ok[f.whenLost] === true || f.limitMmS >= cap) continue;
     cap = f.limitMmS;
     reason = f.reason;
     action = f.action;

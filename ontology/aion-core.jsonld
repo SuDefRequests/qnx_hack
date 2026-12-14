@@ -9,7 +9,7 @@
   },
   "@id": "urn:aion:ontology:core",
   "@type": "owl:Ontology",
-  "owl:versionInfo": "1.0.0",
+  "owl:versionInfo": "1.1.0",
   "@graph": [
     {
       "@id": "aion:Entity",
@@ -68,6 +68,186 @@
       "aion:category": "service"
     },
     {
+      "@id": "aion:SafetyDevice",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Component"
+      },
+      "rdfs:comment": "A device whose only job is to make motion safe (bumper, e-stop, light curtain). It reports invalid while its safety function is triggered.",
+      "aion:monitoring": "observed",
+      "aion:category": "safety"
+    },
+    {
+      "@id": "aion:RangeSensor",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Sensor"
+      },
+      "rdfs:comment": "Measures distance to the surroundings (2D/3D LiDAR, sonar, radar).",
+      "aion:monitoring": "observed",
+      "aion:category": "sensor"
+    },
+    {
+      "@id": "aion:InertialSensor",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Sensor"
+      },
+      "rdfs:comment": "Measures acceleration and angular rate (IMU).",
+      "aion:monitoring": "observed",
+      "aion:category": "sensor"
+    },
+    {
+      "@id": "aion:Camera",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Sensor"
+      },
+      "rdfs:comment": "Produces images (RGB, depth, stereo).",
+      "aion:monitoring": "observed",
+      "aion:category": "sensor"
+    },
+    {
+      "@id": "aion:PositioningSensor",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Sensor"
+      },
+      "rdfs:comment": "Measures absolute position (GNSS, UWB, motion capture).",
+      "aion:monitoring": "observed",
+      "aion:category": "sensor"
+    },
+    {
+      "@id": "aion:Encoder",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Sensor"
+      },
+      "rdfs:comment": "Measures the angle or travel of a joint or wheel.",
+      "aion:monitoring": "observed",
+      "aion:category": "sensor"
+    },
+    {
+      "@id": "aion:ForceSensor",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Sensor"
+      },
+      "rdfs:comment": "Measures force and torque at a joint or tool flange.",
+      "aion:monitoring": "observed",
+      "aion:category": "sensor"
+    },
+    {
+      "@id": "aion:DriveMotor",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Actuator"
+      },
+      "rdfs:comment": "Propels a vehicle (wheel or track motors and their driver).",
+      "aion:monitoring": "observed",
+      "aion:category": "actuator"
+    },
+    {
+      "@id": "aion:JointMotor",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Actuator"
+      },
+      "rdfs:comment": "Moves one joint of a manipulator (servo, harmonic drive).",
+      "aion:monitoring": "observed",
+      "aion:category": "actuator"
+    },
+    {
+      "@id": "aion:Gripper",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Actuator"
+      },
+      "rdfs:comment": "Grasps and releases objects (fingers, vacuum).",
+      "aion:monitoring": "observed",
+      "aion:category": "actuator"
+    },
+    {
+      "@id": "aion:Rotor",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Actuator"
+      },
+      "rdfs:comment": "Produces thrust (propeller with its ESC and motor).",
+      "aion:monitoring": "observed",
+      "aion:category": "actuator"
+    },
+    {
+      "@id": "aion:Battery",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:PowerSource"
+      },
+      "rdfs:comment": "A rechargeable energy store with a battery management system.",
+      "aion:monitoring": "observed",
+      "aion:category": "power"
+    },
+    {
+      "@id": "aion:Contactor",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:PowerSource"
+      },
+      "rdfs:comment": "Switches a supply on or off (e-stop or safety contactor); it passes on a supply it consumes.",
+      "aion:monitoring": "observed",
+      "aion:category": "power"
+    },
+    {
+      "@id": "aion:Planner",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Service"
+      },
+      "rdfs:comment": "Computes the motion the machine should follow (path, trajectory, mission).",
+      "aion:monitoring": "observed",
+      "aion:category": "service"
+    },
+    {
+      "@id": "aion:Controller",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Service"
+      },
+      "rdfs:comment": "A real-time controller or MCU that closes low-level loops and bridges I/O.",
+      "aion:monitoring": "observed",
+      "aion:category": "service"
+    },
+    {
+      "@id": "aion:Bumper",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:SafetyDevice"
+      },
+      "rdfs:comment": "A contact or proximity edge that trips on collision.",
+      "aion:monitoring": "observed",
+      "aion:category": "safety"
+    },
+    {
+      "@id": "aion:EmergencyStop",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:SafetyDevice"
+      },
+      "rdfs:comment": "A latched emergency stop button or its safety relay.",
+      "aion:monitoring": "observed",
+      "aion:category": "safety"
+    },
+    {
+      "@id": "aion:LightCurtain",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:SafetyDevice"
+      },
+      "rdfs:comment": "An optical safety field that trips when a person enters a guarded zone.",
+      "aion:monitoring": "observed",
+      "aion:category": "safety"
+    },
+    {
       "@id": "aion:Resource",
       "@type": "owl:Class",
       "rdfs:subClassOf": {
@@ -84,6 +264,15 @@
         "@id": "aion:Resource"
       },
       "rdfs:comment": "An electrical supply rail.",
+      "aion:monitoring": "derived"
+    },
+    {
+      "@id": "aion:DataLink",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": {
+        "@id": "aion:Resource"
+      },
+      "rdfs:comment": "A communication channel (serial link, fieldbus) that components need to exchange data.",
       "aion:monitoring": "derived"
     },
     {
@@ -201,6 +390,20 @@
       "rdfs:comment": "The oldest sample, in control ticks, that still counts as fresh."
     },
     {
+      "@id": "aion:label",
+      "@type": "owl:AnnotationProperty",
+      "rdfs:subPropertyOf": {
+        "@id": "http://www.w3.org/2000/01/rdf-schema#label"
+      }
+    },
+    {
+      "@id": "aion:description",
+      "@type": "owl:AnnotationProperty",
+      "rdfs:subPropertyOf": {
+        "@id": "http://www.w3.org/2000/01/rdf-schema#comment"
+      }
+    },
+    {
       "@id": "aion:freeze_sample",
       "@type": "aion:ObservationEffect",
       "aion:sample": "frozen",
@@ -211,6 +414,12 @@
       "@type": "aion:ObservationEffect",
       "aion:sample": "invalid",
       "aion:detection": "immediate"
+    },
+    {
+      "@id": "aion:lag_sample",
+      "@type": "aion:ObservationEffect",
+      "aion:sample": "lagged",
+      "aion:detection": "when_lag_exceeds_max_age"
     },
     {
       "@id": "aion:dropout",
@@ -278,6 +487,45 @@
       "rdfs:comment": "The component reports that it is not operating."
     },
     {
+      "@id": "aion:latency",
+      "@type": "aion:FailureMode",
+      "aion:appliesTo": [
+        {
+          "@id": "aion:Component"
+        }
+      ],
+      "aion:effect": {
+        "@id": "aion:lag_sample"
+      },
+      "rdfs:comment": "Messages from the component are delayed (network or bus congestion) by delay_ms +- jitter_ms."
+    },
+    {
+      "@id": "aion:depleted",
+      "@type": "aion:FailureMode",
+      "aion:appliesTo": [
+        {
+          "@id": "aion:PowerSource"
+        }
+      ],
+      "aion:effect": {
+        "@id": "aion:invalidate_sample"
+      },
+      "rdfs:comment": "The battery management system cuts the supply because the charge is below its cutoff."
+    },
+    {
+      "@id": "aion:triggered",
+      "@type": "aion:FailureMode",
+      "aion:appliesTo": [
+        {
+          "@id": "aion:SafetyDevice"
+        }
+      ],
+      "aion:effect": {
+        "@id": "aion:invalidate_sample"
+      },
+      "rdfs:comment": "The safety function trips (bumper hit, e-stop pressed, person inside the light curtain)."
+    },
+    {
       "@id": "aion:nominal",
       "@type": "aion:FallbackAction",
       "aion:reason": 0,
@@ -298,6 +546,27 @@
       "aion:command": "cap",
       "aion:parameter": "speed_limit_mm_s",
       "rdfs:comment": "Cap the commanded speed while a capability is lost (protective slow-down)."
+    },
+    {
+      "@id": "aion:hold_position",
+      "@type": "aion:FallbackAction",
+      "aion:reason": 3,
+      "aion:command": "zero",
+      "rdfs:comment": "Stop and hold the current position (an aerial vehicle hovers in place)."
+    },
+    {
+      "@id": "aion:emergency_land",
+      "@type": "aion:FallbackAction",
+      "aion:reason": 4,
+      "aion:command": "zero",
+      "rdfs:comment": "Stop forward motion and descend to land (an aerial vehicle that lost propulsion margin)."
+    },
+    {
+      "@id": "aion:protective_stop",
+      "@type": "aion:FallbackAction",
+      "aion:reason": 5,
+      "aion:command": "zero",
+      "rdfs:comment": "Category 1 protective stop requested by a safety device; motion resumes only when it clears."
     },
     {
       "@id": "aion:shape_component_has_freshness_limit",

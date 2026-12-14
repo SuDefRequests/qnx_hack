@@ -1,0 +1,1016 @@
+{
+  "spec_hash": "3f9658b1dfff5e541d5faa89a577f5667fe34811137cf0d6d0bc74d64648f339",
+  "types": {
+    "barometer": [
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "battery": [
+      "Battery",
+      "PowerSource",
+      "Component",
+      "Entity"
+    ],
+    "camera": [
+      "Camera",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "flight_controller": [
+      "Controller",
+      "Service",
+      "Component",
+      "Entity"
+    ],
+    "gps": [
+      "PositioningSensor",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "imu": [
+      "InertialSensor",
+      "Sensor",
+      "Component",
+      "Entity"
+    ],
+    "mission_planner": [
+      "Planner",
+      "Service",
+      "Component",
+      "Entity"
+    ],
+    "rotor_1": [
+      "Rotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "rotor_2": [
+      "Rotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "rotor_3": [
+      "Rotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "rotor_4": [
+      "Rotor",
+      "Actuator",
+      "Component",
+      "Entity"
+    ],
+    "esc_power": [
+      "ElectricalPower",
+      "Resource",
+      "Entity"
+    ],
+    "altitude_estimation": [
+      "Capability",
+      "Entity"
+    ],
+    "attitude_estimation": [
+      "Capability",
+      "Entity"
+    ],
+    "imaging": [
+      "Capability",
+      "Entity"
+    ],
+    "mission_flight": [
+      "Capability",
+      "Entity"
+    ],
+    "position_hold": [
+      "Capability",
+      "Entity"
+    ],
+    "propulsion": [
+      "Capability",
+      "Entity"
+    ],
+    "stable_flight": [
+      "Capability",
+      "Entity"
+    ]
+  },
+  "triples": [
+    {
+      "s": "altitude_estimation",
+      "p": "requires_any",
+      "o": "barometer",
+      "inferred": false
+    },
+    {
+      "s": "altitude_estimation",
+      "p": "requires_any",
+      "o": "gps",
+      "inferred": false
+    },
+    {
+      "s": "attitude_estimation",
+      "p": "requires_all",
+      "o": "flight_controller",
+      "inferred": false
+    },
+    {
+      "s": "attitude_estimation",
+      "p": "requires_all",
+      "o": "imu",
+      "inferred": false
+    },
+    {
+      "s": "battery",
+      "p": "provides",
+      "o": "esc_power",
+      "inferred": false
+    },
+    {
+      "s": "imaging",
+      "p": "requires_all",
+      "o": "camera",
+      "inferred": false
+    },
+    {
+      "s": "mission_flight",
+      "p": "requires_all",
+      "o": "imaging",
+      "inferred": false
+    },
+    {
+      "s": "mission_flight",
+      "p": "requires_all",
+      "o": "mission_planner",
+      "inferred": false
+    },
+    {
+      "s": "mission_flight",
+      "p": "requires_all",
+      "o": "position_hold",
+      "inferred": false
+    },
+    {
+      "s": "mission_flight",
+      "p": "requires_all",
+      "o": "stable_flight",
+      "inferred": false
+    },
+    {
+      "s": "position_hold",
+      "p": "requires_all",
+      "o": "gps",
+      "inferred": false
+    },
+    {
+      "s": "propulsion",
+      "p": "requires_all",
+      "o": "rotor_1",
+      "inferred": false
+    },
+    {
+      "s": "propulsion",
+      "p": "requires_all",
+      "o": "rotor_2",
+      "inferred": false
+    },
+    {
+      "s": "propulsion",
+      "p": "requires_all",
+      "o": "rotor_3",
+      "inferred": false
+    },
+    {
+      "s": "propulsion",
+      "p": "requires_all",
+      "o": "rotor_4",
+      "inferred": false
+    },
+    {
+      "s": "rotor_1",
+      "p": "consumes",
+      "o": "esc_power",
+      "inferred": false
+    },
+    {
+      "s": "rotor_2",
+      "p": "consumes",
+      "o": "esc_power",
+      "inferred": false
+    },
+    {
+      "s": "rotor_3",
+      "p": "consumes",
+      "o": "esc_power",
+      "inferred": false
+    },
+    {
+      "s": "rotor_4",
+      "p": "consumes",
+      "o": "esc_power",
+      "inferred": false
+    },
+    {
+      "s": "stable_flight",
+      "p": "requires_all",
+      "o": "altitude_estimation",
+      "inferred": false
+    },
+    {
+      "s": "stable_flight",
+      "p": "requires_all",
+      "o": "attitude_estimation",
+      "inferred": false
+    },
+    {
+      "s": "stable_flight",
+      "p": "requires_all",
+      "o": "propulsion",
+      "inferred": false
+    },
+    {
+      "s": "altitude_estimation",
+      "p": "required_by_all",
+      "o": "stable_flight",
+      "inferred": true
+    },
+    {
+      "s": "attitude_estimation",
+      "p": "required_by_all",
+      "o": "stable_flight",
+      "inferred": true
+    },
+    {
+      "s": "barometer",
+      "p": "required_by_any",
+      "o": "altitude_estimation",
+      "inferred": true
+    },
+    {
+      "s": "camera",
+      "p": "required_by_all",
+      "o": "imaging",
+      "inferred": true
+    },
+    {
+      "s": "esc_power",
+      "p": "consumed_by",
+      "o": "rotor_1",
+      "inferred": true
+    },
+    {
+      "s": "esc_power",
+      "p": "consumed_by",
+      "o": "rotor_2",
+      "inferred": true
+    },
+    {
+      "s": "esc_power",
+      "p": "consumed_by",
+      "o": "rotor_3",
+      "inferred": true
+    },
+    {
+      "s": "esc_power",
+      "p": "consumed_by",
+      "o": "rotor_4",
+      "inferred": true
+    },
+    {
+      "s": "esc_power",
+      "p": "provided_by",
+      "o": "battery",
+      "inferred": true
+    },
+    {
+      "s": "flight_controller",
+      "p": "required_by_all",
+      "o": "attitude_estimation",
+      "inferred": true
+    },
+    {
+      "s": "gps",
+      "p": "required_by_all",
+      "o": "position_hold",
+      "inferred": true
+    },
+    {
+      "s": "gps",
+      "p": "required_by_any",
+      "o": "altitude_estimation",
+      "inferred": true
+    },
+    {
+      "s": "imaging",
+      "p": "required_by_all",
+      "o": "mission_flight",
+      "inferred": true
+    },
+    {
+      "s": "imu",
+      "p": "required_by_all",
+      "o": "attitude_estimation",
+      "inferred": true
+    },
+    {
+      "s": "mission_planner",
+      "p": "required_by_all",
+      "o": "mission_flight",
+      "inferred": true
+    },
+    {
+      "s": "position_hold",
+      "p": "required_by_all",
+      "o": "mission_flight",
+      "inferred": true
+    },
+    {
+      "s": "propulsion",
+      "p": "required_by_all",
+      "o": "stable_flight",
+      "inferred": true
+    },
+    {
+      "s": "rotor_1",
+      "p": "required_by_all",
+      "o": "propulsion",
+      "inferred": true
+    },
+    {
+      "s": "rotor_2",
+      "p": "required_by_all",
+      "o": "propulsion",
+      "inferred": true
+    },
+    {
+      "s": "rotor_3",
+      "p": "required_by_all",
+      "o": "propulsion",
+      "inferred": true
+    },
+    {
+      "s": "rotor_4",
+      "p": "required_by_all",
+      "o": "propulsion",
+      "inferred": true
+    },
+    {
+      "s": "stable_flight",
+      "p": "required_by_all",
+      "o": "mission_flight",
+      "inferred": true
+    }
+  ],
+  "upstream": {
+    "barometer": [],
+    "battery": [],
+    "camera": [],
+    "esc_power": [
+      "battery"
+    ],
+    "flight_controller": [],
+    "gps": [],
+    "altitude_estimation": [
+      "barometer",
+      "gps"
+    ],
+    "imaging": [
+      "camera"
+    ],
+    "imu": [],
+    "attitude_estimation": [
+      "flight_controller",
+      "imu"
+    ],
+    "mission_planner": [],
+    "position_hold": [
+      "gps"
+    ],
+    "rotor_1": [
+      "battery",
+      "esc_power"
+    ],
+    "rotor_2": [
+      "battery",
+      "esc_power"
+    ],
+    "rotor_3": [
+      "battery",
+      "esc_power"
+    ],
+    "rotor_4": [
+      "battery",
+      "esc_power"
+    ],
+    "propulsion": [
+      "battery",
+      "esc_power",
+      "rotor_1",
+      "rotor_2",
+      "rotor_3",
+      "rotor_4"
+    ],
+    "stable_flight": [
+      "barometer",
+      "battery",
+      "esc_power",
+      "flight_controller",
+      "gps",
+      "altitude_estimation",
+      "imu",
+      "attitude_estimation",
+      "rotor_1",
+      "rotor_2",
+      "rotor_3",
+      "rotor_4",
+      "propulsion"
+    ],
+    "mission_flight": [
+      "barometer",
+      "battery",
+      "camera",
+      "esc_power",
+      "flight_controller",
+      "gps",
+      "altitude_estimation",
+      "imaging",
+      "imu",
+      "attitude_estimation",
+      "mission_planner",
+      "position_hold",
+      "rotor_1",
+      "rotor_2",
+      "rotor_3",
+      "rotor_4",
+      "propulsion",
+      "stable_flight"
+    ]
+  },
+  "downstream": {
+    "barometer": [
+      "altitude_estimation",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "battery": [
+      "esc_power",
+      "rotor_1",
+      "rotor_2",
+      "rotor_3",
+      "rotor_4",
+      "propulsion",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "camera": [
+      "imaging",
+      "mission_flight"
+    ],
+    "esc_power": [
+      "rotor_1",
+      "rotor_2",
+      "rotor_3",
+      "rotor_4",
+      "propulsion",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "flight_controller": [
+      "attitude_estimation",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "gps": [
+      "altitude_estimation",
+      "position_hold",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "altitude_estimation": [
+      "stable_flight",
+      "mission_flight"
+    ],
+    "imaging": [
+      "mission_flight"
+    ],
+    "imu": [
+      "attitude_estimation",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "attitude_estimation": [
+      "stable_flight",
+      "mission_flight"
+    ],
+    "mission_planner": [
+      "mission_flight"
+    ],
+    "position_hold": [
+      "mission_flight"
+    ],
+    "rotor_1": [
+      "propulsion",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "rotor_2": [
+      "propulsion",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "rotor_3": [
+      "propulsion",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "rotor_4": [
+      "propulsion",
+      "stable_flight",
+      "mission_flight"
+    ],
+    "propulsion": [
+      "stable_flight",
+      "mission_flight"
+    ],
+    "stable_flight": [
+      "mission_flight"
+    ],
+    "mission_flight": []
+  },
+  "singleFailures": [
+    {
+      "component": "barometer",
+      "lost": [
+        "barometer"
+      ],
+      "action": "nominal",
+      "targetMmS": 800
+    },
+    {
+      "component": "battery",
+      "lost": [
+        "battery",
+        "rotor_1",
+        "rotor_2",
+        "rotor_3",
+        "rotor_4",
+        "esc_power",
+        "propulsion",
+        "stable_flight",
+        "mission_flight"
+      ],
+      "action": "emergency_land",
+      "targetMmS": 0
+    },
+    {
+      "component": "camera",
+      "lost": [
+        "camera",
+        "imaging",
+        "mission_flight"
+      ],
+      "action": "hold_position",
+      "targetMmS": 0
+    },
+    {
+      "component": "flight_controller",
+      "lost": [
+        "flight_controller",
+        "attitude_estimation",
+        "stable_flight",
+        "mission_flight"
+      ],
+      "action": "emergency_land",
+      "targetMmS": 0
+    },
+    {
+      "component": "gps",
+      "lost": [
+        "gps",
+        "position_hold",
+        "mission_flight"
+      ],
+      "action": "hold_position",
+      "targetMmS": 0
+    },
+    {
+      "component": "imu",
+      "lost": [
+        "imu",
+        "attitude_estimation",
+        "stable_flight",
+        "mission_flight"
+      ],
+      "action": "emergency_land",
+      "targetMmS": 0
+    },
+    {
+      "component": "mission_planner",
+      "lost": [
+        "mission_planner",
+        "mission_flight"
+      ],
+      "action": "hold_position",
+      "targetMmS": 0
+    },
+    {
+      "component": "rotor_1",
+      "lost": [
+        "rotor_1",
+        "propulsion",
+        "stable_flight",
+        "mission_flight"
+      ],
+      "action": "emergency_land",
+      "targetMmS": 0
+    },
+    {
+      "component": "rotor_2",
+      "lost": [
+        "rotor_2",
+        "propulsion",
+        "stable_flight",
+        "mission_flight"
+      ],
+      "action": "emergency_land",
+      "targetMmS": 0
+    },
+    {
+      "component": "rotor_3",
+      "lost": [
+        "rotor_3",
+        "propulsion",
+        "stable_flight",
+        "mission_flight"
+      ],
+      "action": "emergency_land",
+      "targetMmS": 0
+    },
+    {
+      "component": "rotor_4",
+      "lost": [
+        "rotor_4",
+        "propulsion",
+        "stable_flight",
+        "mission_flight"
+      ],
+      "action": "emergency_land",
+      "targetMmS": 0
+    }
+  ],
+  "detection": [
+    {
+      "component": "barometer",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "barometer",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "barometer",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "barometer",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "barometer",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "battery",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "battery",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "battery",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "battery",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "battery",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "battery",
+      "failureMode": "depleted",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "camera",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "camera",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 5
+    },
+    {
+      "component": "camera",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "camera",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "camera",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "flight_controller",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "flight_controller",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "flight_controller",
+      "failureMode": "delay",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "flight_controller",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "flight_controller",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "flight_controller",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "gps",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "gps",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 10
+    },
+    {
+      "component": "gps",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "gps",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "gps",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": null
+    },
+    {
+      "component": "imu",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "imu",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "imu",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "imu",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "imu",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "mission_planner",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "mission_planner",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "mission_planner",
+      "failureMode": "delay",
+      "effect": "freeze_sample",
+      "detectionTicks": 3
+    },
+    {
+      "component": "mission_planner",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "mission_planner",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "mission_planner",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_1",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "rotor_1",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "rotor_1",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_1",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_1",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_2",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "rotor_2",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "rotor_2",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_2",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_2",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_3",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "rotor_3",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "rotor_3",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_3",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_3",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_4",
+      "failureMode": "dropout",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "rotor_4",
+      "failureMode": "stale",
+      "effect": "freeze_sample",
+      "detectionTicks": 2
+    },
+    {
+      "component": "rotor_4",
+      "failureMode": "invalid",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_4",
+      "failureMode": "unavailable",
+      "effect": "invalidate_sample",
+      "detectionTicks": 0
+    },
+    {
+      "component": "rotor_4",
+      "failureMode": "latency",
+      "effect": "lag_sample",
+      "detectionTicks": 0
+    }
+  ]
+}

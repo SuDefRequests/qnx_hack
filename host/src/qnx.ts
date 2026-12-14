@@ -217,6 +217,25 @@ export class QnxPolicy implements PolicyBackend {
     }
   }
 
+  /**
+   * Fault injection (bridge started with -F): the supervisor withholds its replies until
+   * RESUME, so the bridge's MsgSend runs into its TimerTimeout bound. Returns its pid.
+   */
+  async stall(): Promise<number> {
+    return this.faultCommand("STALL", "STALLED");
+  }
+
+  async resume(): Promise<number> {
+    return this.faultCommand("RESUME", "RESUMED");
+  }
+
+  private async faultCommand(verb: string, answer: string): Promise<number> {
+    const line = await this.client.request(`${verb}\n`, this.replyTimeoutMs);
+    const m = new RegExp(`^${answer} (\\d{1,10})$`).exec(line.trim());
+    if (!m) throw new QnxLinkError(`${verb} refused by the bridge: ${line.trim().slice(0, 60)} (start aion_bridge with -F)`);
+    return Number(m[1]);
+  }
+
   async step(request: PolicyRequest): Promise<PolicyReply> {
     const line = encodeStep(request, this.graph.componentOrder.length, this.spec.control.max_speed_mm_s);
     const t0 = process.hrtime.bigint();

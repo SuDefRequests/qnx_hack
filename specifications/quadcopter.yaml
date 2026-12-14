@@ -1,0 +1,47 @@
+# Knowledge graph of an inspection quadcopter, written in the aion-core ontology.
+# The control variable is the commanded ground speed along the mission path.
+schema_version: 2
+ontology: aion-core@1
+machine: quadcopter
+step_ms: 20
+
+components:
+  rotor_1: {class: Rotor, max_age_ticks: 2, consumes: [esc_power], label: "Front-left rotor and ESC"}
+  rotor_2: {class: Rotor, max_age_ticks: 2, consumes: [esc_power], label: "Front-right rotor and ESC"}
+  rotor_3: {class: Rotor, max_age_ticks: 2, consumes: [esc_power], label: "Rear-right rotor and ESC"}
+  rotor_4: {class: Rotor, max_age_ticks: 2, consumes: [esc_power], label: "Rear-left rotor and ESC"}
+  battery: {class: Battery, max_age_ticks: 10, provides: [esc_power], label: "Flight battery"}
+  imu: {class: InertialSensor, max_age_ticks: 2}
+  barometer: {class: Sensor, max_age_ticks: 5}
+  gps: {class: PositioningSensor, max_age_ticks: 10}
+  camera: {class: Camera, max_age_ticks: 5, label: "Gimbal inspection camera"}
+  flight_controller: {class: Controller, max_age_ticks: 2}
+  mission_planner: {class: Planner, max_age_ticks: 3}
+
+resources:
+  esc_power: {class: ElectricalPower}
+
+capabilities:
+  attitude_estimation:
+    requires_all: [flight_controller, imu]
+  propulsion:
+    requires_all: [rotor_1, rotor_2, rotor_3, rotor_4]
+  altitude_estimation:
+    requires_any: [barometer, gps]
+  stable_flight:
+    requires_all: [altitude_estimation, attitude_estimation, propulsion]
+  position_hold:
+    requires_all: [gps]
+  imaging:
+    requires_all: [camera]
+  mission_flight:
+    requires_all: [imaging, mission_planner, position_hold, stable_flight]
+
+control:
+  requires: mission_flight
+  on_loss: hold_position
+  max_speed_mm_s: 800
+  ipc_timeout_ms: 20
+  degraded:
+    - when_lost: stable_flight
+      action: emergency_land

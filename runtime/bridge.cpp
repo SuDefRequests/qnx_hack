@@ -7,7 +7,9 @@
 // is validated before it is forwarded; a timeout, IPC error or malformed
 // reply becomes an ERR line, which the host treats as a zero command.
 //
-//   aion_bridge [-P port] [-p priority] [-v]
+//   aion_bridge [-P port] [-n supervisor_name] [-F] [-p priority] [-v]
+//   -n  channel name of the supervisor to serve (default aion_supervisor; one per fleet machine)
+//   -F  accept STALL / RESUME: the supervisor withholds replies, so MsgSend times out for real
 #include <sys/dispatch.h>
 #include <sys/neutrino.h>
 #include <sys/socket.h>
@@ -23,6 +25,7 @@
 
 #include <cerrno>
 #include <csignal>
+#include <signal.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -129,12 +132,16 @@ std::string err_line(uint64_t id, int code, uint64_t ipc_ns) {
 
 class Supervisor {
 public:
-    ~Supervisor() { close(); }
+    explicit Supervisor(const char* name) : name_(name) {}
+    ~Supervisor() {
+        resume();
+        close();
+    }
 
     // Opens the named channel if needed and checks the supervisor runs the same spec.
     int ensure() {
         if (coid_ >= 0) return 0;
-        coid_ = name_open(SUPERVISOR_NAME, 0);
+        coid_ = name_open(name_, 0);
         if (coid_ < 0) return ERR_SUPERVISOR_UNAVAILABLE;
         InfoRequest req{MSG_INFO, VERSION, 0};
         InfoReply rep{};
@@ -152,7 +159,8 @@ public:
             close();
             return ERR_SPEC_MISMATCH;
         }
-        std::printf("aion_bridge: connected to supervisor pid %d (spec %.12s)\n", rep.pid, rep.spec_hash);
+        pid_ = rep.pid;
+        std::printf("aion_bridge: connected to supervisor %s pid %d (spec %.12s)\n", name_, rep.pid, rep.spec_hash);
         std::fflush(stdout);
         return 0;
     }
@@ -188,9 +196,28 @@ public:
         return 0;
     }
 
+    // Fault injection (-F only): SIGUSR1 makes the supervisor withhold its STEP replies, so
+    // every MsgSend runs into the TimerTimeout bound and ends with ETIMEDOUT through the
+    // unblock-pulse handshake (a real IPC timeout); SIGUSR2 ends it. Returns the pid, or -1.
+    int stall() {
+        if (ensure() != 0 || pid_ <= 0 || kill(pid_, SIGUSR1) != 0) return -1;
+        stalled_ = true;
+        return pid_;
+    }
+    int resume() {
+        if (!stalled_) return pid_ > 0 ? pid_ : -1;
+        stalled_ = false;
+        return pid_ > 0 && kill(pid_, SIGUSR2) == 0 ? pid_ : -1;
+    }
+
 private:
+    const char* name_;
     int coid_ = -1;
+    pid_t pid_ = -1;
+    bool stalled_ = false;
 };
+
+bool g_faults = false;  // -F: accept STALL / RESUME
 
 // ---- protocol ---------------------------------------------------------------
 
@@ -209,6 +236,14 @@ std::string handle_line(char* line, Supervisor& sup, Stats& stats) {
         return std::string("HELLO ") + std::to_string(aion::proto::VERSION) + " " + aion::SPEC_HASH + " " + AION_BUILD_ID + "\n";
     }
     if (!std::strcmp(tok[0], "QUIT") && n == 1) return std::string();
+    if (g_faults && n == 1 && (!std::strcmp(tok[0], "STALL") || !std::strcmp(tok[0], "RESUME"))) {
+        const bool stall = tok[0][0] == 'S';
+        const int pid = stall ? sup.stall() : sup.resume();
+        if (pid < 0) return err_line(0, ERR_SUPERVISOR_UNAVAILABLE, 0);
+        std::printf("aion_bridge: %s supervisor pid %d\n", stall ? "stalled" : "resumed", pid);
+        std::fflush(stdout);
+        return std::string(stall ? "STALLED " : "RESUMED ") + std::to_string(pid) + "\n";
+    }
     if (!std::strcmp(tok[0], "SYS") && n == 1) {
         // Guest identity from uname(); every field reduced to safe wire tokens.
         struct utsname u {};
@@ -336,12 +371,15 @@ void serve_client(int fd, int lfd, Supervisor& sup) {
 
 int main(int argc, char** argv) {
     int port = 7070, priority = -1;
-    for (int opt; (opt = getopt(argc, argv, "P:p:v")) != -1;) {
+    const char* name = SUPERVISOR_NAME;
+    for (int opt; (opt = getopt(argc, argv, "FP:n:p:v")) != -1;) {
         if (opt == 'P') port = std::atoi(optarg);
+        else if (opt == 'n') name = optarg;
+        else if (opt == 'F') g_faults = true;
         else if (opt == 'p') priority = std::atoi(optarg);
         else if (opt == 'v') g_verbose = true;
         else {
-            std::fprintf(stderr, "usage: %s [-P port] [-p priority] [-v]\n", argv[0]);
+            std::fprintf(stderr, "usage: %s [-P port] [-n supervisor_name] [-F] [-p priority] [-v]\n", argv[0]);
             return 2;
         }
     }
@@ -375,11 +413,12 @@ int main(int argc, char** argv) {
         std::perror("aion_bridge: bind/listen");
         return 1;
     }
-    std::printf("aion_bridge: build %s, spec %.12s, listening on tcp/%d, ipc timeout %llu ns\n", AION_BUILD_ID,
-                aion::SPEC_HASH, port, static_cast<unsigned long long>(aion::IPC_TIMEOUT_NS));
+    std::printf("aion_bridge: build %s, machine %s, spec %.12s, listening on tcp/%d, supervisor %s, ipc timeout %llu ns%s\n",
+                AION_BUILD_ID, aion::MACHINE, aion::SPEC_HASH, port, name, static_cast<unsigned long long>(aion::IPC_TIMEOUT_NS),
+                g_faults ? ", fault injection on" : "");
     std::fflush(stdout);
 
-    Supervisor sup;
+    Supervisor sup(name);
     while (!g_stop) {
         sockaddr_in peer{};
         socklen_t plen = sizeof(peer);
@@ -396,6 +435,7 @@ int main(int argc, char** argv) {
         std::printf("aion_bridge: client %s connected\n", ip);
         std::fflush(stdout);
         serve_client(fd, lfd, sup);
+        sup.resume();  // a stall never outlives the connection that asked for it
         ::close(fd);
     }
     ::close(lfd);

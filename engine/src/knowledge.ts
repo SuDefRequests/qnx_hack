@@ -12,6 +12,7 @@
  *   impact and fault-detection predictions.
  */
 import { evaluate } from "./evaluate.ts";
+import { lagTicks } from "./lag.ts";
 import { ancestors, effectOf, failureModesFor, isA, ontologyRef, type Ontology } from "./ontology.ts";
 import type {
   CapabilityDef,
@@ -37,6 +38,11 @@ export const LIMITS = { maxComponents: 32, maxNodes: 64, maxSpeedMmS: 800 } as c
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Annotations are only stored when present, so unannotated graphs keep their hash. */
+function notesOf(notes: Record<string, string>): { annotations?: Record<string, string> } {
+  return Object.keys(notes).length ? { annotations: Object.fromEntries(Object.entries(notes).sort(([a], [b]) => a.localeCompare(b))) } : {};
 }
 
 /** Deterministic topological order with lexicographic tie-breaking. `deps[n]` = what n depends on. */
@@ -175,7 +181,7 @@ export function parseKnowledgeGraph(input: unknown, onto: Ontology, diagnostics:
   const classOf = new Map<string, string>();
   const readSection = (section: string, base: string, required: boolean, defaultClass: string | null) => {
     const value = raw[section];
-    const out: { id: string; cls: string; attrs: Record<string, number>; relations: Record<string, string[]> }[] = [];
+    const out: { id: string; cls: string; attrs: Record<string, number>; relations: Record<string, string[]>; notes: Record<string, string> }[] = [];
     if (value === undefined && !required) return out;
     if (!isRecord(value)) {
       err(section, "must be a mapping");
@@ -200,11 +206,15 @@ export function parseKnowledgeGraph(input: unknown, onto: Ontology, diagnostics:
       classOf.set(id, cls);
       const attrs: Record<string, number> = {};
       const relations: Record<string, string[]> = {};
+      const notes: Record<string, string> = {};
       for (const [key, v] of Object.entries(def)) {
         if (key === "class") continue;
         const attr = onto.attributes[key];
         const prop = onto.properties[key];
-        if (attr) {
+        if (onto.annotations[key]) {
+          if (typeof v !== "string" || v.length > 240) err(`${path}.${key}`, "must be text of at most 240 characters");
+          else notes[key] = v;
+        } else if (attr) {
           if (!isA(onto, cls, attr.domain)) err(`${path}.${key}`, `attribute ${key} applies to ${attr.domain}, not ${cls}`);
           if (typeof v !== "number" || !Number.isInteger(v) || v < attr.min || v > attr.max) {
             err(`${path}.${key}`, `must be an integer ${attr.min}..${attr.max}`);
@@ -221,7 +231,7 @@ export function parseKnowledgeGraph(input: unknown, onto: Ontology, diagnostics:
           err(`${path}.${key}`, `unknown field "${key}" (not an attribute or relation of the ontology)`);
         }
       }
-      out.push({ id, cls, attrs, relations });
+      out.push({ id, cls, attrs, relations, notes });
     }
     return out;
   };
@@ -277,18 +287,30 @@ export function parseKnowledgeGraph(input: unknown, onto: Ontology, diagnostics:
             return;
           }
           const action = typeof d.action === "string" ? onto.actions[d.action] : undefined;
-          if (!action || action.command !== "cap" || !action.parameter) {
-            err(`${path}.action`, `must be an ontology action that caps the command (${Object.values(onto.actions).filter((a) => a.command === "cap").map((a) => a.id).join(", ")})`);
+          const usable = action && ((action.command === "cap" && action.parameter) || action.command === "zero");
+          if (!action || !usable) {
+            err(
+              `${path}.action`,
+              `must be an ontology action that caps the command or commands zero (${Object.values(onto.actions)
+                .filter((a) => a.command === "cap" || a.command === "zero")
+                .map((a) => a.id)
+                .join(", ")})`,
+            );
             return;
           }
+          const allowed = ["when_lost", "action", ...(action.parameter ? [action.parameter] : [])];
           for (const key of Object.keys(d)) {
-            if (!["when_lost", "action", action.parameter].includes(key)) err(`${path}.${key}`, `unknown field "${key}"`);
+            if (!allowed.includes(key)) err(`${path}.${key}`, `unknown field "${key}"`);
           }
           if (!isCapability(d.when_lost)) err(`${path}.when_lost`, gateRule);
           if (d.when_lost === c.requires) err(`${path}.when_lost`, "the control gate already stops the machine when it is lost");
-          const limit = d[action.parameter];
-          if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 0 || limit > (typeof maxSpeed === "number" ? maxSpeed : 800)) {
-            err(`${path}.${action.parameter}`, "must be an integer from 0 to max_speed_mm_s");
+          // A zero action is a cap of 0: the lowest cap always wins, so it overrides every slow-down.
+          let limit: unknown = 0;
+          if (action.command === "cap") {
+            limit = d[action.parameter!];
+            if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 0 || limit > (typeof maxSpeed === "number" ? maxSpeed : 800)) {
+              err(`${path}.${action.parameter}`, "must be an integer from 0 to max_speed_mm_s");
+            }
           }
           degraded.push({ when_lost: String(d.when_lost), action: action.id, speed_limit_mm_s: typeof limit === "number" ? limit : 0 });
         });
@@ -317,11 +339,12 @@ export function parseKnowledgeGraph(input: unknown, onto: Ontology, diagnostics:
           kind: onto.classes[c.cls].category ?? "component",
           max_age_ticks: c.attrs.max_age_ticks ?? 0,
           relations: c.relations,
+          ...notesOf(c.notes),
         }),
       )
       .sort(byId),
-    resources: ress.map((r): ResourceDef => ({ id: r.id, class: r.cls, relations: r.relations })).sort(byId),
-    capabilities: caps.map((c): CapabilityDef => ({ id: c.id, class: c.cls, relations: c.relations })).sort(byId),
+    resources: ress.map((r): ResourceDef => ({ id: r.id, class: r.cls, relations: r.relations, ...notesOf(r.notes) })).sort(byId),
+    capabilities: caps.map((c): CapabilityDef => ({ id: c.id, class: c.cls, relations: c.relations, ...notesOf(c.notes) })).sort(byId),
     control,
   };
 
@@ -438,7 +461,8 @@ export function buildGraph(
       whenLost: d.when_lost,
       action: d.action,
       reason: onto.actions[d.action].reason,
-      limitMmS: d.speed_limit_mm_s,
+      limitMmS: onto.actions[d.action].command === "zero" ? 0 : d.speed_limit_mm_s,
+      zero: onto.actions[d.action].command === "zero",
     })),
     reasons: Object.fromEntries(Object.values(onto.actions).map((a) => [a.reason, a.id])),
   };
@@ -467,8 +491,12 @@ export interface DetectionPrediction {
   component: string;
   failureMode: string;
   effect: string;
-  /** Ticks from fault start to the first tick the component is unavailable. */
-  detectionTicks: number;
+  /**
+   * Ticks from fault start to the first tick the component is unavailable; null when
+   * the effect is never detected (a lag that stays within max_age_ticks at the
+   * default delay and jitter).
+   */
+  detectionTicks: number | null;
 }
 
 export interface Inference {
@@ -532,12 +560,23 @@ export function inferKnowledge(spec: MachineSpec, graph: MachineGraph, onto: Ont
         component: c.id,
         failureMode: mode,
         effect: onto.failureModes[mode].effect,
-        detectionTicks: effect.detection === "immediate" ? 0 : c.max_age_ticks,
+        detectionTicks:
+          effect.detection === "immediate"
+            ? 0
+            : effect.detection === "after_max_age"
+              ? c.max_age_ticks
+              : firstLagBeyond(c.max_age_ticks),
       });
     }
   }
 
   return { types, triples, upstream, downstream, singleFailures, detection };
+}
+
+/** First tick, from fault start, where a default lag exceeds max_age (null if never within 1000 ticks). */
+function firstLagBeyond(maxAge: number): number | null {
+  for (let k = 0; k < 1000; k += 1) if (lagTicks({}, k) > maxAge) return k;
+  return null;
 }
 
 /** RDF-compatible JSON-LD rendering of one machine's knowledge graph. */
@@ -549,6 +588,7 @@ export function knowledgeToJsonLd(spec: MachineSpec, onto: Ontology, specHash: s
       "@id": `m:${e.id}`,
       "@type": `aion:${e.class}`,
       ...(comp ? { "aion:max_age_ticks": comp.max_age_ticks } : {}),
+      ...Object.fromEntries(Object.entries(e.annotations ?? {}).map(([k, v]) => [`aion:${k}`, v])),
       ...Object.fromEntries(Object.entries(e.relations).map(([p, objects]) => [`aion:${p}`, objects.map(m)])),
     };
   });

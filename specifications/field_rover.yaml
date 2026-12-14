@@ -1,0 +1,52 @@
+# Knowledge graph of an outdoor field rover whose drive motors and wheel encoders sit behind a
+# motor-control microcontroller (MCU) on a serial link, written in the aion-core ontology.
+schema_version: 2
+ontology: aion-core@1
+machine: field_rover
+step_ms: 20
+
+components:
+  mcu: {class: Controller, max_age_ticks: 3, provides: [serial_link], label: "Motor-control MCU (serial link to the drive and encoders)"}
+  battery: {class: Battery, max_age_ticks: 10, provides: [main_power], label: "Traction battery"}
+  contactor: {class: Contactor, max_age_ticks: 5, consumes: [main_power], provides: [motor_power], label: "Main contactor"}
+  estop: {class: EmergencyStop, max_age_ticks: 3, label: "Emergency-stop circuit"}
+  drive_left: {class: DriveMotor, max_age_ticks: 5, consumes: [motor_power, serial_link], label: "Left track motor"}
+  drive_right: {class: DriveMotor, max_age_ticks: 5, consumes: [motor_power, serial_link], label: "Right track motor"}
+  wheel_encoders: {class: Encoder, max_age_ticks: 3, consumes: [serial_link], label: "Wheel encoders (read by the MCU)"}
+  imu: {class: InertialSensor, max_age_ticks: 3}
+  gnss: {class: PositioningSensor, max_age_ticks: 10, label: "GNSS receiver"}
+  lidar: {class: RangeSensor, max_age_ticks: 5, label: "3D LiDAR"}
+  front_camera: {class: Camera, max_age_ticks: 5}
+  nav_planner: {class: Planner, max_age_ticks: 2}
+
+resources:
+  main_power: {class: ElectricalPower}
+  motor_power: {class: ElectricalPower}
+  serial_link: {class: DataLink}
+
+capabilities:
+  odometry:
+    requires_all: [imu, wheel_encoders]
+  localization:
+    requires_all: [odometry]
+    requires_any: [gnss, lidar]
+  locomotion:
+    requires_all: [drive_left, drive_right]
+  navigation:
+    requires_all: [localization, locomotion, nav_planner]
+  obstacle_detection:
+    requires_any: [front_camera, lidar]
+  safety_circuit:
+    requires_all: [estop]
+
+control:
+  requires: navigation
+  on_loss: zero_velocity_target
+  max_speed_mm_s: 600
+  ipc_timeout_ms: 20
+  degraded:
+    - when_lost: safety_circuit
+      action: protective_stop
+    - when_lost: obstacle_detection
+      action: speed_limit
+      speed_limit_mm_s: 200

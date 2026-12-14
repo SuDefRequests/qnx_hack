@@ -1,10 +1,10 @@
 {
   "schema_version": 2,
-  "spec_hash": "9c466d44b5ecc4d86b6d6e6b78c062d9d5c521d734e1ca1d7567ba908a02b3b9",
+  "spec_hash": "d51a22689b7fb12e6ed2fb1e439aedb320590be6bfbccdb2d198e9613a58ce8b",
   "ontology": {
     "ref": "aion-core@1",
-    "version": "1.0.0",
-    "hash": "3c86ebc9e1a897c70fd70d91d2b8c304f62f2afdd0dd706189e7e4a8f9d51e40"
+    "version": "1.1.0",
+    "hash": "0c7e807f0a9b2b2f501c339dd5e24d3c639e4aa2e186f6dc1315bbe2820c424c"
   },
   "nodes": [
     {
@@ -336,13 +336,17 @@
         "whenLost": "collision_guard",
         "action": "speed_limit",
         "reason": 2,
-        "limitMmS": 300
+        "limitMmS": 300,
+        "zero": false
       }
     ],
     "reasons": {
       "0": "nominal",
       "1": "zero_velocity_target",
-      "2": "speed_limit"
+      "2": "speed_limit",
+      "3": "hold_position",
+      "4": "emergency_land",
+      "5": "protective_stop"
     }
   },
   "limits": {

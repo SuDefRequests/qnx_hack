@@ -1,0 +1,716 @@
+{
+  "schema_version": 2,
+  "spec_hash": "dcb48956728be1e436ea3540cb59949d0a3f56b898ee98c073d59e6bfbbd9462",
+  "ontology": {
+    "ref": "aion-core@1",
+    "version": "1.1.0",
+    "hash": "0c7e807f0a9b2b2f501c339dd5e24d3c639e4aa2e186f6dc1315bbe2820c424c"
+  },
+  "nodes": [
+    {
+      "id": "battery",
+      "label": "battery",
+      "kind": "component",
+      "index": 0,
+      "classes": [
+        "Battery",
+        "PowerSource",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "power",
+      "maxAgeTicks": 10
+    },
+    {
+      "id": "contactor",
+      "label": "contactor",
+      "kind": "component",
+      "index": 1,
+      "classes": [
+        "Contactor",
+        "PowerSource",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "power",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "drive_left",
+      "label": "drive_left",
+      "kind": "component",
+      "index": 2,
+      "classes": [
+        "DriveMotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "drive_right",
+      "label": "drive_right",
+      "kind": "component",
+      "index": 3,
+      "classes": [
+        "DriveMotor",
+        "Actuator",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "actuator",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "estop",
+      "label": "estop",
+      "kind": "component",
+      "index": 4,
+      "classes": [
+        "EmergencyStop",
+        "SafetyDevice",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "safety",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "front_camera",
+      "label": "front_camera",
+      "kind": "component",
+      "index": 5,
+      "classes": [
+        "Camera",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "gnss",
+      "label": "gnss",
+      "kind": "component",
+      "index": 6,
+      "classes": [
+        "PositioningSensor",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 10
+    },
+    {
+      "id": "imu",
+      "label": "imu",
+      "kind": "component",
+      "index": 7,
+      "classes": [
+        "InertialSensor",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "lidar",
+      "label": "lidar",
+      "kind": "component",
+      "index": 8,
+      "classes": [
+        "RangeSensor",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 5
+    },
+    {
+      "id": "mcu",
+      "label": "mcu",
+      "kind": "component",
+      "index": 9,
+      "classes": [
+        "Controller",
+        "Service",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "service",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "nav_planner",
+      "label": "nav_planner",
+      "kind": "component",
+      "index": 10,
+      "classes": [
+        "Planner",
+        "Service",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "service",
+      "maxAgeTicks": 2
+    },
+    {
+      "id": "wheel_encoders",
+      "label": "wheel_encoders",
+      "kind": "component",
+      "index": 11,
+      "classes": [
+        "Encoder",
+        "Sensor",
+        "Component",
+        "Entity"
+      ],
+      "componentKind": "sensor",
+      "maxAgeTicks": 3
+    },
+    {
+      "id": "main_power",
+      "label": "main_power",
+      "kind": "resource",
+      "index": 12,
+      "classes": [
+        "ElectricalPower",
+        "Resource",
+        "Entity"
+      ]
+    },
+    {
+      "id": "motor_power",
+      "label": "motor_power",
+      "kind": "resource",
+      "index": 13,
+      "classes": [
+        "ElectricalPower",
+        "Resource",
+        "Entity"
+      ]
+    },
+    {
+      "id": "serial_link",
+      "label": "serial_link",
+      "kind": "resource",
+      "index": 14,
+      "classes": [
+        "DataLink",
+        "Resource",
+        "Entity"
+      ]
+    },
+    {
+      "id": "obstacle_detection",
+      "label": "obstacle_detection",
+      "kind": "capability",
+      "index": 15,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "safety_circuit",
+      "label": "safety_circuit",
+      "kind": "capability",
+      "index": 16,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "locomotion",
+      "label": "locomotion",
+      "kind": "capability",
+      "index": 17,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "odometry",
+      "label": "odometry",
+      "kind": "capability",
+      "index": 18,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "localization",
+      "label": "localization",
+      "kind": "capability",
+      "index": 19,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    },
+    {
+      "id": "navigation",
+      "label": "navigation",
+      "kind": "capability",
+      "index": 20,
+      "classes": [
+        "Capability",
+        "Entity"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "battery->main_power:provides",
+      "source": "battery",
+      "target": "main_power",
+      "relation": "provides",
+      "combine": "any"
+    },
+    {
+      "id": "main_power->contactor:consumes",
+      "source": "main_power",
+      "target": "contactor",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "contactor->motor_power:provides",
+      "source": "contactor",
+      "target": "motor_power",
+      "relation": "provides",
+      "combine": "any"
+    },
+    {
+      "id": "front_camera->obstacle_detection:requires_any",
+      "source": "front_camera",
+      "target": "obstacle_detection",
+      "relation": "requires_any",
+      "combine": "any"
+    },
+    {
+      "id": "lidar->obstacle_detection:requires_any",
+      "source": "lidar",
+      "target": "obstacle_detection",
+      "relation": "requires_any",
+      "combine": "any"
+    },
+    {
+      "id": "estop->safety_circuit:requires_all",
+      "source": "estop",
+      "target": "safety_circuit",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "mcu->serial_link:provides",
+      "source": "mcu",
+      "target": "serial_link",
+      "relation": "provides",
+      "combine": "any"
+    },
+    {
+      "id": "motor_power->drive_left:consumes",
+      "source": "motor_power",
+      "target": "drive_left",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "serial_link->drive_left:consumes",
+      "source": "serial_link",
+      "target": "drive_left",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "motor_power->drive_right:consumes",
+      "source": "motor_power",
+      "target": "drive_right",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "serial_link->drive_right:consumes",
+      "source": "serial_link",
+      "target": "drive_right",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "drive_left->locomotion:requires_all",
+      "source": "drive_left",
+      "target": "locomotion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "drive_right->locomotion:requires_all",
+      "source": "drive_right",
+      "target": "locomotion",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "serial_link->wheel_encoders:consumes",
+      "source": "serial_link",
+      "target": "wheel_encoders",
+      "relation": "consumes",
+      "combine": "all"
+    },
+    {
+      "id": "imu->odometry:requires_all",
+      "source": "imu",
+      "target": "odometry",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "wheel_encoders->odometry:requires_all",
+      "source": "wheel_encoders",
+      "target": "odometry",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "odometry->localization:requires_all",
+      "source": "odometry",
+      "target": "localization",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "gnss->localization:requires_any",
+      "source": "gnss",
+      "target": "localization",
+      "relation": "requires_any",
+      "combine": "any"
+    },
+    {
+      "id": "lidar->localization:requires_any",
+      "source": "lidar",
+      "target": "localization",
+      "relation": "requires_any",
+      "combine": "any"
+    },
+    {
+      "id": "localization->navigation:requires_all",
+      "source": "localization",
+      "target": "navigation",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "locomotion->navigation:requires_all",
+      "source": "locomotion",
+      "target": "navigation",
+      "relation": "requires_all",
+      "combine": "all"
+    },
+    {
+      "id": "nav_planner->navigation:requires_all",
+      "source": "nav_planner",
+      "target": "navigation",
+      "relation": "requires_all",
+      "combine": "all"
+    }
+  ],
+  "evaluation_order": [
+    "battery",
+    "estop",
+    "front_camera",
+    "gnss",
+    "imu",
+    "lidar",
+    "main_power",
+    "contactor",
+    "mcu",
+    "motor_power",
+    "nav_planner",
+    "obstacle_detection",
+    "safety_circuit",
+    "serial_link",
+    "drive_left",
+    "drive_right",
+    "locomotion",
+    "wheel_encoders",
+    "odometry",
+    "localization",
+    "navigation"
+  ],
+  "plan": [
+    {
+      "node": "battery",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "estop",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "front_camera",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "gnss",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "imu",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "lidar",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "main_power",
+      "observed": false,
+      "groups": [
+        {
+          "property": "provides",
+          "combine": "any",
+          "inputs": [
+            "battery"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "contactor",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "main_power"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "mcu",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "motor_power",
+      "observed": false,
+      "groups": [
+        {
+          "property": "provides",
+          "combine": "any",
+          "inputs": [
+            "contactor"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "nav_planner",
+      "observed": true,
+      "groups": []
+    },
+    {
+      "node": "obstacle_detection",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_any",
+          "combine": "any",
+          "inputs": [
+            "front_camera",
+            "lidar"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "safety_circuit",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "estop"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "serial_link",
+      "observed": false,
+      "groups": [
+        {
+          "property": "provides",
+          "combine": "any",
+          "inputs": [
+            "mcu"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "drive_left",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "motor_power",
+            "serial_link"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "drive_right",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "motor_power",
+            "serial_link"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "locomotion",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "drive_left",
+            "drive_right"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "wheel_encoders",
+      "observed": true,
+      "groups": [
+        {
+          "property": "consumes",
+          "combine": "all",
+          "inputs": [
+            "serial_link"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "odometry",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "imu",
+            "wheel_encoders"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "localization",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "odometry"
+          ]
+        },
+        {
+          "property": "requires_any",
+          "combine": "any",
+          "inputs": [
+            "gnss",
+            "lidar"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "navigation",
+      "observed": false,
+      "groups": [
+        {
+          "property": "requires_all",
+          "combine": "all",
+          "inputs": [
+            "localization",
+            "locomotion",
+            "nav_planner"
+          ]
+        }
+      ]
+    }
+  ],
+  "command_law": {
+    "gate": "navigation",
+    "maxSpeedMmS": 600,
+    "nominalReason": 0,
+    "onLoss": {
+      "action": "zero_velocity_target",
+      "reason": 1
+    },
+    "degraded": [
+      {
+        "whenLost": "safety_circuit",
+        "action": "protective_stop",
+        "reason": 5,
+        "limitMmS": 0,
+        "zero": true
+      },
+      {
+        "whenLost": "obstacle_detection",
+        "action": "speed_limit",
+        "reason": 2,
+        "limitMmS": 200,
+        "zero": false
+      }
+    ],
+    "reasons": {
+      "0": "nominal",
+      "1": "zero_velocity_target",
+      "2": "speed_limit",
+      "3": "hold_position",
+      "4": "emergency_land",
+      "5": "protective_stop"
+    }
+  },
+  "limits": {
+    "max_components": 32,
+    "max_nodes": 64,
+    "max_speed_mm_s": 600,
+    "ipc_timeout_ms": 20
+  }
+}

@@ -1,4 +1,4 @@
-// Embedded copy of specifications/warehouse_bot.yaml (kept identical by the spec-sync test).
+// Embedded copy of specifications/warehouse_bot.yaml (written by scripts/embed.mjs; kept identical by the spec-sync test).
 export const DEFAULT_SPEC_YAML = `# Knowledge graph of one machine, written in the aion-core ontology (ontology/aion-core.yaml).
 # Each entity is an instance of an ontology class; relation names are ontology properties.
 schema_version: 2

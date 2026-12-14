@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "compiler": "MORPHEUS aion-compiler 0.3.0",
+  "spec_hash": "93c7f0ca1517261b06ffdfb95919f0963b86102774cc1cb2d37536a4d4f1f6f5",
+  "machine": "arm_cell",
+  "ontology": {
+    "ref": "aion-core@1",
+    "version": "1.1.0",
+    "hash": "0c7e807f0a9b2b2f501c339dd5e24d3c639e4aa2e186f6dc1315bbe2820c424c"
+  },
+  "artifacts": {
+    "capabilities.hpp": "e8958ca7cd3f259d8ffabee4a8f3a615f07058cefa2aa983e97feb1f48dd77e6",
+    "generated_tests.cpp": "5dcf7462ccddc6be3a00c320b4f86b98236f0e43861fa0fac390feffa5eb3e3e",
+    "graph.json": "f10a6fa1c38a95a74fce044670d53f884b5e1fa0bfa087f2eef57685defb0b34",
+    "inference.json": "2d370c4d565bbe24f7ec2f1f54fa4f9f4a8cda0fa6f0cabb9bda6f0a7a847ed9",
+    "knowledge_graph.jsonld": "e54a5215e383ed4be22c997bf970b6b37105060d4bbf3425bcd14e4c580ba7b0"
+  }
+}

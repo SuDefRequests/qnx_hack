@@ -304,4 +304,58 @@ describe("host API", () => {
     await h.app.link.probe();
     expect(h.app.link.status().connected).toBe(true);
   });
+
+  it("injects a real IPC stall through the bridge and refuses it on the host model", async () => {
+    const h = await harness();
+    const sim = await h.post("/runs", { backend: "simulated", pace: "fast", faults: [{ node: "runtime", kind: "ipc_stall", start_tick: 50, end_tick: 60 }] });
+    expect(sim.status).toBe(422);
+    const start = await h.post("/runs", { pace: "fast", faults: [{ node: "runtime", kind: "ipc_stall", start_tick: 50, end_tick: 60 }] });
+    expect(start.status).toBe(202);
+    const run = await h.waitDone(start.body.run_id);
+    const timeouts = run.outputs.filter((o: any) => o.transportStatus === "TIMEOUT").map((o: any) => o.tick);
+    expect(timeouts).toEqual([50, 51, 52, 53, 54, 55, 56, 57, 58, 59]);
+    expect(run.outputs.every((o: any) => o.transportStatus === "OK" || o.targetMmS === 0)).toBe(true);
+    expect(run.metrics.goalReached).toBe(true);
+  });
+
+  it("serves every fleet machine under /machines/<id>/ with its own mission and scenarios", async () => {
+    const { FLEET, fleetSpecYaml, compileMachine } = await import("@aion/engine");
+    const { spec, graph } = await compiled();
+    const arm = FLEET.find((m) => m.id === "arm_cell")!;
+    const armOut = await compileMachine(fleetSpecYaml(arm));
+    const runsDir = mkdtempSync(join(tmpdir(), "aion-runs-"));
+    cleanups.push(() => rmSync(runsDir, { recursive: true, force: true }));
+    const app = createServer({
+      spec,
+      graph,
+      specYaml: DEFAULT_SPEC_YAML,
+      qnxHost: "127.0.0.1",
+      qnxPort: 1,
+      runsDir,
+      allowedOrigins: [ORIGIN],
+      heartbeatMs: 60_000,
+      fleet: [{ machine: { ...arm, port: 1 }, spec: armOut.spec!, graph: armOut.graph!, specYaml: fleetSpecYaml(arm) }],
+    });
+    await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
+    cleanups.push(() => app.close());
+    const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+    const get = async (p: string) => (await fetch(base + p)).json();
+    const list = await get("/machines");
+    expect(list.default).toBe("warehouse_bot");
+    expect(list.machines.map((m: any) => m.id)).toEqual(["warehouse_bot", "arm_cell"]);
+    expect((await get("/machines/arm_cell/graph")).spec.machine).toBe("arm_cell");
+    expect((await get("/machines/arm_cell/scenarios")).scenarios.map((s: any) => s.id)).toContain("light_curtain_trip");
+    const res = await fetch(`${base}/machines/arm_cell/runs`, { method: "POST", body: JSON.stringify({ backend: "simulated", pace: "fast", scenario: "light_curtain_trip" }) });
+    const { run_id } = await res.json();
+    let run: any;
+    for (let i = 0; i < 200; i += 1) {
+      run = await get(`/machines/arm_cell/runs/${run_id}`);
+      if (run.metrics) break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(run.meta).toMatchObject({ mode: "SIMULATED", goalMm: arm.mission.goalMm, maxTicks: arm.mission.maxTicks });
+    expect(run.outputs.find((o: any) => o.tick === 150).reason).toBe(5);
+    expect((await get("/runs")).runs.some((r: any) => r.meta.runId === run_id)).toBe(false);
+    expect(existsSync(join(runsDir, "fleet", "arm_cell", run_id))).toBe(true);
+  });
 });

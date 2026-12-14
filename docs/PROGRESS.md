@@ -199,6 +199,32 @@ Not yet reviewed:
 - `contracts/wire.md` says protocol changes need a team review. The version 2 bump has not had that review.
 - The team briefing artifact still describes the 8-node, pre-ontology system.
 
+## Fleet: four machines on QNX (2026-12-14, in progress)
+
+Request: a Studio that matches the seven mockups, with three.js digital twins of different robots and hardware, all live on QNX. The team chose four machines: WarehouseBot AMR, a six-axis arm, a field rover with an MCU drive, and a quadcopter.
+
+Done (host model and QNX):
+- Ontology aion-core 1.1.0. It adds concrete device classes (RangeSensor, Camera, JointMotor, Rotor, Battery, Contactor, EmergencyStop, LightCurtain, ...), a DataLink resource, rdfs:label/comment annotations, three failure modes (`latency`: lagged samples with deterministic jitter; `depleted`; `triggered`) and three stopping actions (`hold_position`, `emergency_land`, `protective_stop`).
+- Command-law precedence: an active stopping fallback (declaration order) comes first, then the gate's on-loss action, then caps (lowest cap wins). This is the same in the TS evaluator and the generated C++.
+- Specs `arm_cell.yaml`, `field_rover.yaml` and `quadcopter.yaml`, plus `specifications/fleet.yaml` (ports, paths, mission geometry, scenarios).
+  - warehouse_bot is unchanged; its spec hash changes only because the ontology changed.
+- Embedded copies are written by `scripts/embed.mjs`. `npm run compile:spec` compiles every machine.
+  - The reference machine keeps `generated/` and `build/`; the others use `generated/fleet/<id>/` and `build/fleet/<id>/`.
+- Runtime:
+  - `-n <channel>` on the supervisor and the bridge.
+  - The bridge's `-F` enables STALL/RESUME (contracts/wire.md).
+  - `build_qnx.bat` builds 15 targets.
+  - `qnx_start.sh` starts four supervisor/bridge pairs on ports 7070–7073.
+- Policy tests on QNX (build `qnx800-x86_64-2b1c40b49d-dirty`): warehouse_bot 122/122, arm_cell 431/431, field_rover 360/360, quadcopter 308/308.
+- Host:
+  - `/machines` and `/machines/<id>/...`, with each machine's own link, run store (`runs/fleet/<id>`), orchestrator, mission and scenarios. The old routes serve warehouse_bot.
+  - `ipc_stall` runtime fault, QNX backend only.
+- Live QNX runs (`runs/`, `runs/fleet/`): nominal on arm_cell, field_rover and quadcopter; light curtain → protective_stop (reason 5, 50 ticks); rotor_3 → emergency_land (reason 4); MCU link loss → zero (60 ticks); warehouse lidar_dropout. All had 0 policy violations and 0 shadow mismatches.
+- IPC stall on field_rover, ticks 100–129: 30 real `IPC_TIMEOUT` replies of 20.6–22.6 ms, then OK again, and the goal was reached.
+- Finding: SIGSTOPping the supervisor left the bridge REPLY-blocked past its TimerTimeout, because of `_NTO_CHF_UNBLOCK` (see contracts/wire.md). The host failed safe: zero command, run FAILED.
+
+Not done: Studio redesign and the three.js twins, a rerun of the official experiments on the 1.1.0 build, evidence write-up, team review of the STALL/RESUME protocol addition.
+
 ## Not done yet
 
 **Step 6: release (in progress)**

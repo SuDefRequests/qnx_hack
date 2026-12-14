@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "compiler": "MORPHEUS aion-compiler 0.3.0",
+  "spec_hash": "3f9658b1dfff5e541d5faa89a577f5667fe34811137cf0d6d0bc74d64648f339",
+  "machine": "quadcopter",
+  "ontology": {
+    "ref": "aion-core@1",
+    "version": "1.1.0",
+    "hash": "0c7e807f0a9b2b2f501c339dd5e24d3c639e4aa2e186f6dc1315bbe2820c424c"
+  },
+  "artifacts": {
+    "capabilities.hpp": "0fa07ab69e17d45ff80479aea4f9f8e4cfce065e97a78d6e19a159b4f70b4415",
+    "generated_tests.cpp": "f9cb91070a3e27bcd253af133850dd35d0cc24be7e6b38f2203ecb1509d6d5f0",
+    "graph.json": "5791a2d231e49dd972208553c27f235be44fb66ab897cc1464ff06bdfa8f86c2",
+    "inference.json": "34e2014c9253f0d9016d4624d2831b8a64d5a3533065d9bfa078603cb9f76a1c",
+    "knowledge_graph.jsonld": "5a509f1b036695f66c6fdcc95d78d69ec2e3fa648914d2de3e29ac3f11722868"
+  }
+}

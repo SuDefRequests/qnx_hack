@@ -15,6 +15,8 @@ export interface EntityDef {
   /** Ontology class (most specific), e.g. "Sensor". */
   class: string;
   relations: Record<string, string[]>;
+  /** Ontology annotations (label, description): text for people, never compiled. */
+  annotations?: Record<string, string>;
 }
 
 export interface ComponentDef extends EntityDef {
@@ -101,6 +103,8 @@ export interface CompiledFallback {
   action: string;
   reason: number;
   limitMmS: number;
+  /** The action commands zero: it overrides the gate's on-loss action and every cap. */
+  zero: boolean;
 }
 
 /** The control law MORPHEUS compiles from `control` and the ontology's actions. */
@@ -147,7 +151,7 @@ export interface CompileResult {
 export interface ComponentSample {
   valid: boolean;
   lastTick: number;
-  source: "live" | "frozen" | "invalid" | "missing";
+  source: "live" | "frozen" | "invalid" | "lagged" | "missing";
 }
 
 export type Samples = Record<string, ComponentSample>;
@@ -239,6 +243,10 @@ export interface FaultWindow {
   kind: string;
   startTick: number;
   endTick: number;
+  /** Failure modes whose effect lags samples (latency): base delay, in ticks (default 3). */
+  delayTicks?: number;
+  /** Deterministic jitter added to the delay, uniform in -jitter..+jitter ticks (default 2). */
+  jitterTicks?: number;
 }
 
 export interface RunMeta {

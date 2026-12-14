@@ -12,7 +12,7 @@ call "%QNX_SDP%\qnxsdp-env.bat" >nul
 cd /d "%~dp0.."
 if not exist build mkdir build
 
-rem Build id: git revision of runtime/ and generated/, marked -dirty if they have local changes.
+rem Build id: git revision of runtime/ and generated/ (all fleet machines), marked -dirty if they have local changes.
 set GITREV=nogit
 for /f %%i in ('git rev-parse --short^=10 HEAD 2^>nul') do set GITREV=%%i
 set DIRTY=
@@ -30,10 +30,26 @@ if exist runtime\supervisor.cpp call :build aion_supervisor runtime\supervisor.c
 if exist runtime\bridge.cpp     call :build aion_bridge     runtime\bridge.cpp -Igenerated -Iruntime\include -Ibuild -lsocket
 if exist runtime\bench\policy_bench.cpp call :build policy_bench runtime\bench\policy_bench.cpp -Igenerated -Iruntime\include
 
+rem Every other machine of specifications/fleet.yaml: its own policy, supervisor and bridge.
+rem (The first machine, warehouse_bot, is the reference build above.)
+for /f "skip=1 tokens=1,3,4" %%a in ('node scripts\fleet.ts list') do call :machine %%a %%b %%c
+
 q++ -V 2>&1 | findstr /C:"(default)" > build\toolchain.txt
 echo build_qnx: toolchain %QNX_HOST%
 if %FAILED%==0 (echo build_qnx: all targets built) else (echo build_qnx: %FAILED% target^(s^) failed)
 exit /b %FAILED%
+
+:machine
+set MID=%1
+set GEN=%2
+set OUT=%3
+set GEN=%GEN:/=\%
+set OUT=%OUT:/=\%
+if not exist %OUT% mkdir %OUT%
+call :build %OUT:build\=%\policy_tests    %GEN%\generated_tests.cpp -I%GEN%
+call :build %OUT:build\=%\aion_supervisor runtime\supervisor.cpp -I%GEN% -Iruntime\include
+call :build %OUT:build\=%\aion_bridge     runtime\bridge.cpp -I%GEN% -Iruntime\include -Ibuild -lsocket
+exit /b 0
 
 :build
 set NAME=%1

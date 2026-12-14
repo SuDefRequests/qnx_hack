@@ -1,4 +1,5 @@
 import { CORE_ONTOLOGY, failureModesFor, type Ontology } from "./ontology.ts";
+import { FLEET } from "./fleet.ts";
 import type { FaultWindow, MachineSpec } from "./spec.ts";
 
 /** The handbook fault scenarios (p.17), shared by Studio and the host. */
@@ -65,6 +66,12 @@ export function checkFault(spec: MachineSpec, fault: { node: string; kind: strin
   return null;
 }
 
-export function scenarioById(id: string): Scenario | undefined {
-  return SCENARIOS.find((s) => s.id === id);
+export function scenarioById(id: string, machine?: string): Scenario | undefined {
+  return scenariosFor(machine).find((s) => s.id === id);
+}
+
+/** The scenario catalogue of a fleet machine: the handbook scenarios for the reference machine. */
+export function scenariosFor(machine?: string): Scenario[] {
+  const m = machine ? FLEET.find((x) => x.id === machine) : undefined;
+  return m && m.scenarios.length ? m.scenarios : SCENARIOS;
 }

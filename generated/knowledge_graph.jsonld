@@ -7,8 +7,8 @@
   "aion:conformsTo": {
     "@id": "urn:aion:ontology:core"
   },
-  "aion:ontologyVersion": "1.0.0",
-  "aion:specHash": "9c466d44b5ecc4d86b6d6e6b78c062d9d5c521d734e1ca1d7567ba908a02b3b9",
+  "aion:ontologyVersion": "1.1.0",
+  "aion:specHash": "d51a22689b7fb12e6ed2fb1e439aedb320590be6bfbccdb2d198e9613a58ce8b",
   "aion:stepMs": 20,
   "@graph": [
     {

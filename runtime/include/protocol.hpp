@@ -18,6 +18,8 @@
 
 namespace aion::proto {
 
+// Default name of the supervisor's channel. Every machine of a fleet runs its own
+// supervisor under its own name (-n on aion_supervisor and aion_bridge).
 constexpr const char* SUPERVISOR_NAME = "aion_supervisor";
 // 2: reasons are the generated ontology action codes (aion::Reason), and the bridge
 //    accepts a reply only if aion::reply_consistent() holds.

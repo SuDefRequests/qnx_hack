@@ -19,3 +19,4 @@ export * from "./wire.ts";
 export * from "./sim.ts";
 export * from "./scenarios.ts";
 export * from "./chronos.ts";
+export * from "./fleet.ts";

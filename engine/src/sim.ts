@@ -1,5 +1,7 @@
 import { componentReason, evaluate, lossCauses } from "./evaluate.ts";
+import { lagTicks } from "./lag.ts";
 import { CORE_ONTOLOGY, effectOf } from "./ontology.ts";
+export { DEFAULT_DELAY_TICKS, DEFAULT_JITTER_TICKS, lagTicks } from "./lag.ts";
 import { checkReply, decodeMask, LocalPolicy, toPolicyRequest } from "./policy.ts";
 import type { PolicyBackend, PolicyReply, PolicyRequest } from "./policy.ts";
 import type {
@@ -72,11 +74,12 @@ function faultAt(faults: FaultWindow[], component: string, tick: number): FaultW
 export function sampleFor(faults: FaultWindow[], id: string, tick: number): Samples[string] {
   const fault = faultAt(faults, id, tick);
   if (!fault) return { valid: true, lastTick: tick, source: "live" };
-  if (effectOf(CORE_ONTOLOGY, fault.kind)?.sample === "invalid") {
-    return { valid: false, lastTick: fault.startTick - 1, source: "invalid" };
-  }
+  const effect = effectOf(CORE_ONTOLOGY, fault.kind)?.sample;
+  if (effect === "invalid") return { valid: false, lastTick: fault.startTick - 1, source: "invalid" };
+  if (effect === "lagged") return { valid: true, lastTick: Math.max(-1, tick - lagTicks(fault, tick - fault.startTick)), source: "lagged" };
   return { valid: true, lastTick: fault.startTick - 1, source: "frozen" };
 }
+
 
 /** Human-readable form of one plan rule, e.g. "requires_all(all): imu, lidar". */
 export function ruleText(rule: MachineGraph["plan"][number]): string {
@@ -216,7 +219,8 @@ export function* runSteps(options: SimOptions & Backed): Generator<PolicyRequest
   let lastTransportEvent: number | null = null;
 
   const kindOf = new Map(graph.nodes.map((n) => [n.id, n.kind]));
-  const capReasons = new Set(graph.law.degraded.map((d) => d.reason));
+  const capReasons = new Set(graph.law.degraded.filter((d) => !d.zero).map((d) => d.reason));
+  const stopFallbacks = new Map(graph.law.degraded.filter((d) => d.zero).map((d) => [d.reason, d]));
   let prevReason: number | null = null;
 
   for (let tick = startTick; tick < maxTicks; tick += 1) {
@@ -386,11 +390,15 @@ export function* runSteps(options: SimOptions & Backed): Generator<PolicyRequest
     if (prevTarget > 0 && reply.targetMmS === 0 && proposed > 0) {
       stopStartTick = tick;
       const transport = reply.status !== "OK";
-      const evidence = transport ? lastTransportEvent : lastEvidence.get(spec.control.requires);
-      emit(tick, derived, "controlled_stop", spec.control.requires, evidence ? [evidence] : [], {
+      // A stopping fallback (protective stop, emergency landing, ...) names its own trigger.
+      const stopBy = !transport && reply.reason !== null ? stopFallbacks.get(reply.reason) : undefined;
+      const node = stopBy ? stopBy.whenLost : spec.control.requires;
+      const evidence = transport ? lastTransportEvent : lastEvidence.get(node);
+      emit(tick, derived, "controlled_stop", node, evidence ? [evidence] : [], {
         from_mm_s: prevTarget,
         to_mm_s: 0,
         reason: transport ? `transport_${reply.status.toLowerCase()}` : "capability_unavailable",
+        action: transport ? null : (stopBy?.action ?? graph.law.onLoss.action),
       });
     }
     if (prevTarget === 0 && reply.targetMmS > 0 && stopStartTick !== null) {

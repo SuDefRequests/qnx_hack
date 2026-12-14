@@ -63,7 +63,10 @@ export function emitCapabilitiesHeader(spec: MachineSpec, graph: MachineGraph, o
     .map((r) => (r.observed ? `(!ok[${C(r.node)}] || ${groupsOperand(r)})` : `(ok[${C(r.node)}] == ${groupsOperand(r)})`));
 
   const actions = [...new Map(Object.entries(graph.law.reasons).map(([reason, action]) => [Number(reason), action])).entries()].sort((a, b) => a[0] - b[0]);
-  const fallbackLines = graph.law.degraded.map(
+  const stopLines = graph.law.degraded
+    .filter((f) => f.zero)
+    .map((f) => `    if (!ok[${C(f.whenLost)}]) return {0, ${reasonName(f.action)}};  // ${f.action} while ${f.whenLost} is lost`);
+  const fallbackLines = graph.law.degraded.filter((f) => !f.zero).map(
     (f) => `    if (!ok[${C(f.whenLost)}] && ${f.limitMmS} < cap) { cap = ${f.limitMmS}; reason = ${reasonName(f.action)}; }  // ${f.action} while ${f.whenLost} is lost`,
   );
 
@@ -133,10 +136,11 @@ inline State state_from_mask(uint64_t mask) {
 
 struct Command { int32_t target_mm_s; uint32_t reason; };
 
-// Control law: motion requires ${graph.law.gate} (on loss: ${graph.law.onLoss.action}); active
+// Control law: an active stopping fallback wins first (declaration order); then motion
+// requires ${graph.law.gate} (on loss: ${graph.law.onLoss.action}); otherwise active
 // fallbacks cap the clamped proposal, and the lowest cap names the reason.
 inline Command command(const State& ok, int32_t proposed_mm_s) {
-    if (!ok[CONTROL_NODE]) return {0, ${reasonName(graph.law.onLoss.action)}};
+${stopLines.length ? stopLines.join("\n") + "\n" : ""}    if (!ok[CONTROL_NODE]) return {0, ${reasonName(graph.law.onLoss.action)}};
     int32_t target = proposed_mm_s < 0 ? 0 : (proposed_mm_s > MAX_SPEED_MM_S ? MAX_SPEED_MM_S : proposed_mm_s);
     uint32_t reason = REASON_NOMINAL;
     int32_t cap = MAX_SPEED_MM_S + 1;
