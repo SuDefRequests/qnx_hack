@@ -13,7 +13,7 @@ The recording autopilot holds every chapter to a fixed start time, so the times 
 | 1 | 0:17 | What AION is | Title card, then "Every robot needs rules for when a part fails": the hand-written approach compared with AION, and the five steps |
 | 2 | 0:31 | Step 1 · Describe | Machine Builder: the navigation node, its rule, ontology type, live health, YAML file |
 | 3 | 0:56 | Step 2 · Compile | MORPHEUS generates C++, tests, spec hash |
-| 4 | 1:11 | Step 3 · Run on QNX | Real terminal: QNX 8.0, 4 supervisor/bridge pairs, generated tests passing on QNX |
+| 4 | 1:13.7 | Step 3 · Run on QNX | Real terminal: QNX 8.0, 4 supervisor/bridge pairs, generated tests passing on QNX |
 | 5 | 1:25 | Same tool, any machine | The arm, the rover and the drone, each with its fault |
 | 6 | 1:52 | Step 4 · Debug time | Jump to the revoke, causal chain, CHRONOS repair and its re-run on QNX |
 | 7 | 2:14 | Step 5 · Prove it | Experiment Lab: freeze the QNX supervisor, then compare the faulted run with an automatic fix |
@@ -60,7 +60,7 @@ Word counts below include the cold open's two short pauses. "Fits at" is the dur
 | 1 | 0:17 | 14 s | 32 | ~13 s |
 | 2 | 0:31 | 25 s | 52 | ~22 s |
 | 3 | 0:56 | 15 s | 29 | ~12 s |
-| 4 | 1:11 | 14 s | 29 | ~12 s |
+| 4 | 1:13.7 | 11.3 s | 29 | ~12 s (tight: generate this piece at speed 1.05–1.1) |
 | 5 | 1:25 | 27 s | 45 | ~19 s (arm, rover and drone each land as their twin appears) |
 | 6 | 1:52 | 22 s | 45 | ~19 s |
 | 7 | 2:14 | 23 s | 44 | ~18 s |
