@@ -74,7 +74,7 @@
 }
 .mb-hero-art {
   flex: none;
-  width: 132px;
+  width: 240px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -784,4 +784,10 @@
   .cmp-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.mb-hero-art .mb-hero-twin {
+  height: 132px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }

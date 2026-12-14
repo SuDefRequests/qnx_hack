@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { CORE_ONTOLOGY, inferKnowledge } from "@aion/engine";
 import {
   Activity,
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "../app/WorkspaceProvider";
 import { CapabilityGraph } from "../components/CapabilityGraph";
-import { RobotRender } from "../components/RobotRender";
+import { KIND_COPY } from "../data/workspace";
 import type { NodeStatus } from "../components/CapabilityGraph";
 import { YamlEditor } from "../components/YamlEditor";
 import {
@@ -35,6 +35,8 @@ import {
   nodeAvailable,
   shortHash,
 } from "../lib/run";
+
+const TwinStage = lazy(() => import("../components/twin/TwinStage").then((m) => ({ default: m.TwinStage })));
 
 type TabId = "graph" | "definition";
 type PropTab = "properties" | "interfaces" | "ontology" | "runtime";
@@ -109,9 +111,9 @@ export function MachineBuilder() {
               <Boxes size={20} />
             </span>
             <div>
-              <h2 className="mb-hero-name">{spec?.machine ?? "warehouse_bot"}</h2>
+              <h2 className="mb-hero-name">{spec?.machine ?? data.machine.id}</h2>
               <p className="mb-hero-desc">
-                Warehouse robot knowledge graph · aion-core ontology · compiled into a native capability policy.
+                {KIND_COPY[data.machine.kind].robot} knowledge graph · aion-core ontology · compiled into a native capability policy.
               </p>
             </div>
           </div>
@@ -140,8 +142,21 @@ export function MachineBuilder() {
             )}
           </div>
         </div>
-        <div className="mb-hero-art" aria-hidden="true">
-          <RobotRender />
+        <div className="mb-hero-art">
+          <Suspense fallback={<div className="twin3d twin3d-loading mb-hero-twin" />}>
+            <TwinStage
+              machine={data.machine}
+              xMm={0}
+              vMmS={0}
+              ok={{}}
+              status="nominal"
+              follow={false}
+              showScan={false}
+              compact
+              className="mb-hero-twin"
+              ariaLabel={`3D model of ${data.machine.name} at the start of its mission`}
+            />
+          </Suspense>
         </div>
         <div className="mb-hero-actions">
           <Tabs

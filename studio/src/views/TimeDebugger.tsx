@@ -415,7 +415,7 @@ export function TimeDebugger() {
                 ]}
               />
             </div>
-            <button className="btn btn-sm" type="button" onClick={() => seek(run.metrics.firstRevocationTick ?? start)} disabled={run.metrics.firstRevocationTick === null} title="Jump to the first navigation revocation">
+            <button className="btn btn-sm" type="button" onClick={() => seek(run.metrics.firstRevocationTick ?? start)} disabled={run.metrics.firstRevocationTick === null} title={`Jump to the first ${graph.law.gate} revocation`}>
               <AlertTriangle size={12} aria-hidden="true" /> Jump to first revoke
             </button>
             <button className="btn btn-sm" type="button" onClick={() => seek(run.meta.faults[0]?.startTick ?? start)} disabled={run.meta.faults.length === 0} title="Jump to the first fault injection">
@@ -567,7 +567,7 @@ export function TimeDebugger() {
               <dd>{output?.reason === null || output?.reason === undefined ? "no reply" : `${graph.law.reasons[output.reason] ?? "unknown"} (reason ${output.reason})`}</dd>
             </div>
             <div className="kv"><dt>Fault</dt><dd>{state?.fault ?? "none"}</dd></div>
-            <div className="kv"><dt>Navigation</dt><dd>{nodeAvailable(run, graph, tick, "navigation") ? "available" : "revoked"}</dd></div>
+            <div className="kv"><dt>{graph.law.gate}</dt><dd>{nodeAvailable(run, graph, tick, graph.law.gate) ? "granted" : "revoked"}</dd></div>
           </div>
           <div className="dbg-kv-group">
             <div className="dbg-kv-title">Policy reply</div>

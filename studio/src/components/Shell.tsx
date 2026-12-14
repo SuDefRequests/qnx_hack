@@ -4,7 +4,6 @@ import {
   Bell,
   Bot,
   Boxes,
-  ChevronDown,
   CircleDot,
   CircleHelp,
   Clock3,
@@ -20,7 +19,7 @@ import { useWorkspace } from "../app/WorkspaceProvider";
 import { runRef } from "../lib/run";
 import { AION_API_URL } from "../api/client";
 import type { RuntimeView } from "../api/client";
-import { WORKSPACE_META } from "../data/workspace";
+import { useFleetSwitch } from "../app/fleet";
 
 const NAV = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
@@ -178,6 +177,7 @@ function runtimeChip(runtime: RuntimeView, source: "live" | "local", telemetryOp
 
 export function Shell() {
   const { data, runtime, telemetryOpen, live, notices } = useWorkspace();
+  const { switchMachine } = useFleetSwitch();
   const location = useLocation();
   const current = NAV.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)));
   const [menu, setMenu] = useState<"bell" | "help" | "profile" | null>(null);
@@ -295,16 +295,32 @@ export function Shell() {
 
         <div className="sidebar-section">
           <div className="nav-group-title">Workspaces</div>
-          <div className="ws-item is-active">
-            <Boxes size={15} aria-hidden="true" />
-            <span className="ws-item-name">{WORKSPACE_META.name}</span>
-            <ChevronDown size={14} aria-hidden="true" />
-          </div>
-          <div className="ws-item ws-sub">
-            <span className="ws-dot" aria-hidden="true" />
-            <span>Simulation</span>
-          </div>
-          <button className="ws-new" type="button" disabled title="Multiple workspaces are out of scope for the MVP.">
+          <ul className="ws-list" aria-label="Fleet machines">
+            {data.fleet.map((entry) => {
+              const active = entry.machine.id === data.machine.id;
+              const state = entry.connected === null ? "local" : entry.connected && entry.specMatch !== false ? "online" : entry.specMatch === false ? "mismatch" : "offline";
+              const stateLabel = { local: "Browser engine", online: `QNX · tcp/${entry.machine.port}`, mismatch: "Spec mismatch", offline: "QNX offline" }[state];
+              return (
+                <li key={entry.machine.id}>
+                  <button
+                    type="button"
+                    className={`ws-item ${active ? "is-active" : ""}`}
+                    aria-current={active ? "true" : undefined}
+                    onClick={() => switchMachine(entry.machine.id)}
+                    title={`${entry.machine.name} · ${entry.machine.workspace} · ${stateLabel}`}
+                  >
+                    <Boxes size={15} aria-hidden="true" />
+                    <span className="ws-item-text">
+                      <span className="ws-item-name">{entry.machine.workspace}</span>
+                      <span className="ws-item-sub">{entry.machine.name}</span>
+                    </span>
+                    <span className={`ws-state ws-state-${state}`} aria-label={stateLabel} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button className="ws-new" type="button" disabled title="Add a machine to specifications/fleet.yaml and recompile; Studio has no workspace editor.">
             <Plus size={14} aria-hidden="true" /> New Workspace
           </button>
         </div>
@@ -325,7 +341,7 @@ export function Shell() {
 
         <div className="sidebar-foot">
           <div className="sidebar-version">AION Studio 0.1.0 · spec {data.compile.specHash?.slice(0, 8) ?? "unresolved"}</div>
-          <div className="sidebar-current">{current?.label ?? "Studio"} · {qnxActive ? "QNX guest" : WORKSPACE_META.environment}</div>
+          <div className="sidebar-current">{current?.label ?? "Studio"} · {data.machine.name} · {qnxActive ? "QNX guest" : "simulation"}</div>
         </div>
       </aside>
 

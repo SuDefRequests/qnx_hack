@@ -9,16 +9,41 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { FlaskConical, GitFork, Play } from "lucide-react";
+import { BatteryLow, CircuitBoard, FlaskConical, GitFork, Play, ShieldAlert, Timer, Unplug } from "lucide-react";
+import type { ReactNode } from "react";
 import { useWorkspace } from "../app/WorkspaceProvider";
 import { Badge, Chip, KeyValue, Metric, PageHeader, Panel, StatusDot } from "../components/ui";
 import { CORE_ONTOLOGY, effectOf, failureModesFor } from "@aion/engine";
-import type { MachineRun } from "@aion/engine";
+import type { FaultWindow, MachineGraph, MachineRun } from "@aion/engine";
 import { readThemeTokens } from "../lib/theme";
 import { formatMm, runStartTick, shortHash, stateAt, runRef } from "../lib/run";
 
 function lastTick(run: MachineRun): number {
   return run.states[run.states.length - 1]?.tick ?? 0;
+}
+
+type FaultType = "component" | "latency" | "battery" | "safety" | "ipc";
+
+/**
+ * The fault families the lab offers. Each maps onto ontology failure modes and the class a
+ * component must belong to; a family the machine has no component for is disabled.
+ */
+const FAULT_TYPES: { id: FaultType; label: string; icon: ReactNode; modes: string[]; cls?: string; hint: string }[] = [
+  { id: "component", label: "Component failure", icon: <CircuitBoard size={14} />, modes: ["dropout", "stale", "invalid", "unavailable", "delay"], hint: "A sensor, actuator or service stops, freezes or flags itself invalid." },
+  { id: "latency", label: "Delayed messages", icon: <Timer size={14} />, modes: ["latency"], hint: "Samples arrive late by a delay plus deterministic jitter." },
+  { id: "battery", label: "Battery low", icon: <BatteryLow size={14} />, modes: ["depleted"], cls: "PowerSource", hint: "The battery management system cuts the supply." },
+  { id: "safety", label: "Obstacle / safety trip", icon: <ShieldAlert size={14} />, modes: ["triggered"], cls: "SafetyDevice", hint: "A bumper, e-stop or light curtain trips." },
+  { id: "ipc", label: "IPC timeout (QNX)", icon: <Unplug size={14} />, modes: ["ipc_stall"], hint: "The QNX supervisor stops replying; every MsgSend times out." },
+];
+
+/** Components that can take a fault of this family, with the modes each admits. */
+function candidatesFor(graph: MachineGraph, type: FaultType, modesFor: (node: string) => string[]): { node: string; modes: string[] }[] {
+  const def = FAULT_TYPES.find((t) => t.id === type)!;
+  if (type === "ipc") return [{ node: "runtime", modes: ["ipc_stall"] }];
+  return graph.componentOrder
+    .filter((id) => !def.cls || graph.nodes.find((n) => n.id === id)?.classes.includes(def.cls))
+    .map((id) => ({ node: id, modes: modesFor(id).filter((m) => def.modes.includes(m)) }))
+    .filter((c) => c.modes.length > 0);
 }
 
 const SERIES = [
@@ -41,7 +66,28 @@ export function ExperimentLab() {
   const qnxUsable = client.mode === "live" && telemetryOpen && runtime.connected && runtime.specMatch !== false;
   const [faultedId, setFaultedId] = useState(data.faulty.meta.runId);
   const [mitigatedId, setMitigatedId] = useState(data.fork.meta.runId);
-  const [form, setForm] = useState({ node: "lidar", kind: "dropout", start: 200, end: 300 });
+  const machine = data.machine;
+  const maxTicks = machine.mission.maxTicks;
+  const gate = graph.law.gate;
+  const firstFault = data.faulty.meta.faults.find((f) => f.node !== "runtime") ?? { node: graph.componentOrder[0], kind: "dropout" };
+  const [form, setForm] = useState({ type: "component" as FaultType, node: firstFault.node, kind: firstFault.kind, start: 200, end: 300, delay: 3, jitter: 2 });
+  const candidates = candidatesFor(graph, form.type, modesFor);
+  const typeState = (type: FaultType): { enabled: boolean; why?: string } => {
+    if (type === "ipc")
+      return qnxUsable
+        ? { enabled: true }
+        : { enabled: false, why: "IPC timeout stalls the QNX supervisor itself: it needs a live QNX guest running this specification." };
+    if (candidatesFor(graph, type, modesFor).length > 0) return { enabled: true };
+    const cls = FAULT_TYPES.find((t) => t.id === type)?.cls;
+    return { enabled: false, why: `${machine.name} has no ${cls ?? "component"} that admits this failure mode in its specification.` };
+  };
+  const chooseType = (type: FaultType) => {
+    const list = candidatesFor(graph, type, modesFor);
+    const keep = list.find((c) => c.node === form.node);
+    const pick = keep ?? list[0];
+    if (!pick) return;
+    setForm((f) => ({ ...f, type, node: pick.node, kind: pick.modes.includes(f.kind) ? f.kind : pick.modes[0] }));
+  };
   const [expNumber, setExpNumber] = useState(1);
   const theme = useMemo(readThemeTokens, []);
   const seriesColor: Record<string, string> = {
@@ -84,6 +130,21 @@ export function ExperimentLab() {
   const maxSeconds = Math.ceil((chartData[chartData.length - 1]?.seconds ?? 0));
   const xTicks = Array.from({ length: maxSeconds + 1 }, (_, i) => i);
   const lastRow = chartData[chartData.length - 1];
+  // End labels: spread them at least 14 px apart so converging lines stay readable.
+  const CHART_H = 300;
+  const plotH = CHART_H - 10 - 30;
+  const labelDy = useMemo(() => {
+    const ys = SERIES.map((s, i) => ({ i, y: lastRow?.[s.key] === undefined ? null : plotH * (1 - (lastRow[s.key] as number) / yMax) }));
+    const placed = ys.filter((p): p is { i: number; y: number } => p.y !== null).sort((a, b) => a.y - b.y);
+    const dy: number[] = SERIES.map(() => 0);
+    let prev = -Infinity;
+    for (const p of placed) {
+      const at = Math.max(p.y, prev + 14);
+      dy[p.i] = at - p.y;
+      prev = at;
+    }
+    return dy;
+  }, [lastRow, yMax, plotH]);
 
   const findings = useMemo(() => {
     const list: string[] = [];
@@ -105,19 +166,26 @@ export function ExperimentLab() {
       const ticks = Math.round(faulted.metrics.detectionDelayMs / faulted.meta.stepMs);
       const firstFault = faulted.meta.faults[0];
       list.push(
-        `Detection delay is ${faulted.metrics.detectionDelayMs} ms in the faulted run: ${faulted.meta.mode === "LIVE_QNX" ? "the QNX guest" : "the host model"} revokes navigation ${ticks} tick${ticks === 1 ? "" : "s"} (${faulted.meta.stepMs} ms each) after the ${firstFault ? `${firstFault.node} ${firstFault.kind}` : "fault"} starts.`,
+        `Detection delay is ${faulted.metrics.detectionDelayMs} ms in the faulted run: ${faulted.meta.mode === "LIVE_QNX" ? "the QNX guest" : "the host model"} revokes ${gate} ${ticks} tick${ticks === 1 ? "" : "s"} (${faulted.meta.stepMs} ms each) after the ${firstFault ? `${firstFault.node} ${firstFault.kind}` : "fault"} starts.`,
       );
     }
     list.push(
-      `${faulted.metrics.revokedTicks} ticks with navigation revoked in the faulted run vs ${mitigated.metrics.revokedTicks} in the fork.`,
+      `${faulted.metrics.revokedTicks} ticks with ${gate} revoked in the faulted run vs ${mitigated.metrics.revokedTicks} in the fork.`,
     );
     return list;
-  }, [mitigated, faulted, commonEnd]);
+  }, [mitigated, faulted, commonEnd, gate]);
 
   const runExperiment = async () => {
     const start = Math.max(1, Math.min(form.start, form.end - 1));
-    const end = Math.max(start + 1, Math.min(form.end, 500));
+    const end = Math.max(start + 1, Math.min(form.end, maxTicks));
     const shortEnd = Math.max(start + 10, Math.min(end, start + 30));
+    const window = (endTick: number): FaultWindow => ({
+      node: form.node,
+      kind: form.kind,
+      startTick: start,
+      endTick,
+      ...(form.kind === "latency" ? { delayTicks: Math.max(0, form.delay), jitterTicks: Math.max(0, form.jitter) } : {}),
+    });
     const backend = client.mode === "live" && !qnxUsable ? ("simulated" as const) : undefined;
     setError(null);
     try {
@@ -125,7 +193,7 @@ export function ExperimentLab() {
       const faultRun = await runToCompletion(() =>
         client.startRun({
           label: `${form.node} ${form.kind} ${start}–${end}`,
-          faults: [{ node: form.node, kind: form.kind, startTick: start, endTick: end }],
+          faults: [window(end)],
           pace: "fast",
           backend,
         }),
@@ -133,9 +201,7 @@ export function ExperimentLab() {
       // Fork from the last checkpoint strictly before the fault, with an earlier repair.
       setRunning(`Forking #${runRef(faultRun.meta.runId)} with the repair at tick ${shortEnd}…`);
       const forkRun = await runToCompletion(() =>
-        client.fork(faultRun.meta.runId, Math.max(runStartTick(faultRun), start - 1), [
-          { node: form.node, kind: form.kind, startTick: start, endTick: shortEnd },
-        ], { pace: "fast", backend }),
+        client.fork(faultRun.meta.runId, Math.max(runStartTick(faultRun), start - 1), [window(shortEnd)], { pace: "fast", backend }),
       );
       setFaultedId(faultRun.meta.runId);
       setMitigatedId(forkRun.meta.runId);
@@ -180,19 +246,44 @@ export function ExperimentLab() {
           <Panel title="Experiment setup" subtitle="Faults are injected on future ticks only">
             <div className="exp-form">
               <div className="field">
-                <label htmlFor="exp-node">Component</label>
+                <span className="field-label" id="exp-type-label">Fault type</span>
+                <div className="exp-faulttypes" role="radiogroup" aria-labelledby="exp-type-label">
+                  {FAULT_TYPES.map((t) => {
+                    const st = typeState(t.id);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={form.type === t.id}
+                        className={`exp-faulttype ${form.type === t.id ? "is-active" : ""}`}
+                        disabled={!st.enabled}
+                        title={st.enabled ? t.hint : st.why}
+                        onClick={() => chooseType(t.id)}
+                      >
+                        <span className="exp-faulttype-icon" aria-hidden="true">{t.icon}</span>
+                        <span className="exp-faulttype-label">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="exp-node">{form.type === "ipc" ? "Target" : "Component"}</label>
                 <select
                   id="exp-node"
                   className="select"
                   value={form.node}
+                  disabled={form.type === "ipc"}
                   onChange={(e) => {
                     const node = e.target.value;
-                    setForm((f) => ({ ...f, node, kind: modesFor(node).includes(f.kind) ? f.kind : modesFor(node)[0] ?? "dropout" }));
+                    const modes = candidates.find((c) => c.node === node)?.modes ?? [];
+                    setForm((f) => ({ ...f, node, kind: modes.includes(f.kind) ? f.kind : modes[0] ?? f.kind }));
                   }}
                 >
-                  {graph.componentOrder.map((id) => (
-                    <option key={id} value={id}>
-                      {id}
+                  {candidates.map((c) => (
+                    <option key={c.node} value={c.node}>
+                      {c.node === "runtime" ? `QNX supervisor (${machine.supervisorName})` : c.node}
                     </option>
                   ))}
                 </select>
@@ -203,18 +294,39 @@ export function ExperimentLab() {
                   id="exp-kind"
                   className="select"
                   value={form.kind}
+                  disabled={form.type === "ipc"}
                   onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))}
                 >
-                  {modesFor(form.node).map((m) => {
+                  {(candidates.find((c) => c.node === form.node)?.modes ?? []).map((m) => {
                     const effect = effectOf(CORE_ONTOLOGY, m);
+                    const how =
+                      m === "ipc_stall"
+                        ? "supervisor withholds replies (bridge STALL/RESUME)"
+                        : effect?.sample === "invalid"
+                          ? "invalid sample (detected now)"
+                          : effect?.sample === "lagged"
+                            ? "lagged sample (detected once older than max age)"
+                            : "frozen sample (detected after max age)";
                     return (
                       <option key={m} value={m}>
-                        {m} · {effect?.sample === "invalid" ? "invalid sample (detected now)" : "frozen sample (detected after max age)"}
+                        {m} · {how}
                       </option>
                     );
                   })}
                 </select>
               </div>
+              {form.kind === "latency" && (
+                <div className="field-row">
+                  <div className="field">
+                    <label htmlFor="exp-delay">Delay (ticks)</label>
+                    <input id="exp-delay" className="input" type="number" min={0} max={50} value={form.delay} onChange={(e) => setForm((f) => ({ ...f, delay: Number(e.target.value) }))} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="exp-jitter">Jitter ± (ticks)</label>
+                    <input id="exp-jitter" className="input" type="number" min={0} max={20} value={form.jitter} onChange={(e) => setForm((f) => ({ ...f, jitter: Number(e.target.value) }))} />
+                  </div>
+                </div>
+              )}
               <div className="field-row">
                 <div className="field">
                   <label htmlFor="exp-start">Start tick</label>
@@ -223,7 +335,7 @@ export function ExperimentLab() {
                     className="input"
                     type="number"
                     min={1}
-                    max={499}
+                    max={maxTicks - 1}
                     value={form.start}
                     onChange={(e) => setForm((f) => ({ ...f, start: Number(e.target.value) }))}
                   />
@@ -235,13 +347,13 @@ export function ExperimentLab() {
                     className="input"
                     type="number"
                     min={2}
-                    max={500}
+                    max={maxTicks}
                     value={form.end}
                     onChange={(e) => setForm((f) => ({ ...f, end: Number(e.target.value) }))}
                   />
                 </div>
               </div>
-              <button className="btn btn-primary exp-run-btn" type="button" onClick={runExperiment} disabled={running !== null || runtime.busy}>
+              <button className="btn btn-primary exp-run-btn" type="button" onClick={runExperiment} disabled={running !== null || runtime.busy || !typeState(form.type).enabled}>
                 <Play size={13} aria-hidden="true" /> {running ? "Running…" : qnxUsable ? "Run experiment on QNX" : "Run experiment"}
               </button>
               {running && <p className="hint" role="status">{running}</p>}
@@ -271,7 +383,7 @@ export function ExperimentLab() {
         <div className="exp-col exp-col-wide">
           <Panel
             title="Task progress comparison"
-            subtitle="Distance travelled along the aisle, sampled every 5 ticks"
+            subtitle={`Distance travelled along ${machine.mission.name}, sampled every 5 ticks`}
             actions={
               <div className="exp-chart-legend">
                 {SERIES.map((s) => (
@@ -283,8 +395,8 @@ export function ExperimentLab() {
             }
           >
             <div className="exp-chart-body">
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={chartData} margin={{ top: 10, right: 86, bottom: 0, left: -8 }}>
+              <ResponsiveContainer width="100%" height={CHART_H}>
+                <LineChart data={chartData} margin={{ top: 10, right: 120, bottom: 0, left: -8 }}>
                   <CartesianGrid stroke={theme.line} strokeDasharray="3 4" vertical={false} />
                   <XAxis
                     dataKey="seconds"
@@ -348,7 +460,7 @@ export function ExperimentLab() {
                             position: "right",
                             fill: seriesColor[s.key],
                             fontSize: 12,
-                            dy: i === 1 ? -7 : i === 2 ? 7 : 0,
+                            dy: labelDy[i],
                           }}
                         />
                       );
@@ -419,9 +531,9 @@ export function ExperimentLab() {
             <dl>
               <KeyValue label="ID"><span className="mono">EXP-{String(Math.max(1, expNumber - 1)).padStart(3, "0")}</span></KeyValue>
               <KeyValue label="Policy"><span className="mono">{spec.machine} / {spec.control.requires}</span></KeyValue>
-              <KeyValue label="Environment">Warehouse A · simulated plant</KeyValue>
+              <KeyValue label="Environment">{machine.workspace} · {machine.environment} · simulated plant</KeyValue>
               <KeyValue label="Policy">{allQnx ? `QNX guest · ${faulted.meta.buildId}` : chosen.map((r) => (r.meta.mode === "LIVE_QNX" ? "QNX" : "sim")).join(" / ")}</KeyValue>
-              <KeyValue label="Robots">1</KeyValue>
+              <KeyValue label="Machine">{machine.name}</KeyValue>
               <KeyValue label="Step">20 ms logical</KeyValue>
               <KeyValue label="Runs">{runs.length} recorded</KeyValue>
             </dl>

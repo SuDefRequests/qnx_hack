@@ -12,7 +12,7 @@
 .home-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
   align-items: center;
   gap: var(--space-5);
   min-height: 168px;
@@ -443,4 +443,45 @@
     flex-direction: column;
     gap: var(--space-3);
   }
+}
+
+/* 3D twin inside the hero */
+.home-hero-art .home-hero-twin {
+  height: 190px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+/* 2D mission map */
+.mission-map {
+  margin: 0;
+}
+.mission-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: var(--surface-sunken);
+}
+.mission-map-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.mission-map-key {
+  display: inline-flex;
+  gap: 10px;
+}
+.mission-map-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mission-map-key i {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
 }

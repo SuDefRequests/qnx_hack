@@ -141,8 +141,11 @@ export function Compiler() {
             <Code2 size={20} />
           </span>
           <div>
-            <div className="cmp-hero-name">{spec?.machine ?? "warehouse_bot"}</div>
-            <div className="cmp-hero-desc">Generation only in Studio · build with scripts\build_qnx.bat, deploy with scripts/qnx_start.sh --deploy.</div>
+            <div className="cmp-hero-name">{spec?.machine ?? data.machine.id}</div>
+            <div className="cmp-hero-desc">
+              Generation only in Studio · <span className="mono">scripts\build_qnx.bat</span> builds into <span className="mono">{data.machine.build}</span>,{" "}
+              <span className="mono">scripts/qnx_start.sh --deploy</span> installs to <span className="mono">{data.machine.targetDir}</span> (supervisor <span className="mono">{data.machine.supervisorName}</span>, bridge port {data.machine.port}).
+            </div>
           </div>
         </div>
         <div className="cmp-hero-chips">
@@ -162,7 +165,7 @@ export function Compiler() {
         <Panel
           className="cmp-editor"
           title="Machine Specification"
-          subtitle="warehouse_bot · frozen DSL"
+          subtitle={`${data.machine.id} · frozen DSL`}
           actions={
             <Button size="sm" onClick={resetYaml} icon={<RotateCcw size={12} />}>
               Reset

@@ -1,59 +1,127 @@
-import { DEFAULT_SPEC_YAML, compileMachine, forkOptions, replayRun, simulateRun } from "@aion/engine";
-import type { CompileResult, FaultWindow, MachineRun, RunMeta, RunMetrics } from "@aion/engine";
+import { FLEET, compileMachine, fleetSpecYaml, forkOptions, replayRun, scenariosFor, simulateRun } from "@aion/engine";
+import type { CompileResult, FaultWindow, FleetMachine, MachineRun, RunMeta, RunMetrics, Scenario } from "@aion/engine";
 import { AION_API_URL, ApiError, createLiveClient, createLocalClient } from "../api/client";
 import type { AionClient, ReplayView, RunSummaryView, RuntimeView } from "../api/client";
+
+/** One fleet machine as the workspace switcher shows it. */
+export interface FleetEntry {
+  machine: FleetMachine;
+  /** From the host's /machines (null in local mode or before the host answered). */
+  connected: boolean | null;
+  specMatch: boolean | null;
+}
 
 export interface WorkspaceData {
   /** "live": runs come from the AION host API. "local": the in-browser engine, all SIMULATED. */
   source: "live" | "local";
+  machine: FleetMachine;
+  scenarios: Scenario[];
+  fleet: FleetEntry[];
   specYaml: string;
   compile: CompileResult;
   runs: MachineRun[];
   nominal: MachineRun;
+  /** The machine's primary fault scenario (the one the fork repairs). */
   faulty: MachineRun;
-  imu: MachineRun;
+  /** A second fault scenario. */
+  secondary: MachineRun;
   fork: MachineRun;
   replay: ReplayView;
   runtime: RuntimeView;
   loadedAt: string;
 }
 
-export const WORKSPACE_META = {
-  id: "warehouse-robotics",
-  name: "Warehouse Robotics",
-  environment: "Simulation",
-  robot: "WarehouseBot",
-  description: "Autonomous warehouse robot for material handling and intralogistics.",
+/** Product copy for each machine kind (descriptions only; every figure comes from runs). */
+export const KIND_COPY: Record<FleetMachine["kind"], { robot: string; description: string }> = {
+  amr: { robot: "Autonomous mobile robot", description: "Autonomous warehouse robot for material handling and intralogistics." },
+  arm: { robot: "Six-axis industrial arm", description: "Pick-and-place cell with a six-axis arm, wrist camera, force/torque sensing and a light curtain." },
+  rover: { robot: "Field rover", description: "Outdoor survey rover whose tracks and wheel encoders sit behind a motor-control MCU on a serial link." },
+  drone: { robot: "Quadcopter", description: "Inspection quadcopter with GPS, barometer, IMU and a gimbal camera." },
 };
 
-/** The demo fork: resume the LiDAR run before the fault, with the sensor repaired at 230 instead of 300. */
-export const DEMO_FORK_TICK = 150;
-export const DEMO_FORK_FAULTS: FaultWindow[] = [{ node: "lidar", kind: "dropout", startTick: 200, endTick: 230 }];
+/** The demo scenarios of each machine: the primary one is forked with an earlier repair. */
+export const DEMO_SCENARIOS: Record<string, { primary: string; secondary: string }> = {
+  warehouse_bot: { primary: "lidar_dropout", secondary: "imu_stale" },
+  arm_cell: { primary: "j3_unavailable", secondary: "light_curtain_trip" },
+  field_rover: { primary: "mcu_link_loss", secondary: "estop_pressed" },
+  quadcopter: { primary: "gps_dropout", secondary: "rotor_failure" },
+};
+
+function demoFor(machine: FleetMachine): { primary: Scenario; secondary: Scenario; nominal: Scenario } {
+  const catalogue = scenariosFor(machine.id);
+  const named = DEMO_SCENARIOS[machine.id];
+  const faulted = catalogue.filter((s) => s.faults.length > 0);
+  const primary = catalogue.find((s) => s.id === named?.primary) ?? faulted[0];
+  const secondary = catalogue.find((s) => s.id === named?.secondary) ?? faulted[1] ?? primary;
+  const nominal = catalogue.find((s) => s.faults.length === 0) ?? { id: "nominal", label: "Nominal", description: "", faults: [] };
+  return { primary, secondary, nominal };
+}
+
+/**
+ * The demo fork of a machine: resume its primary fault run 50 ticks before the fault,
+ * with every fault window cut to a third (an earlier repair).
+ */
+export function demoFork(machine: FleetMachine): { forkTick: number; faults: FaultWindow[] } {
+  const { primary } = demoFor(machine);
+  const start = Math.min(...primary.faults.map((f) => f.startTick));
+  return {
+    forkTick: Math.max(0, start - 50),
+    faults: primary.faults.map((f) => ({ ...f, endTick: f.startTick + Math.max(1, Math.round((f.endTick - f.startTick) / 3)) })),
+  };
+}
+
+/** The selected machine, remembered across reloads (?machine=<id> wins). */
+export function selectedMachine(): FleetMachine {
+  const fromUrl = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("machine") : null;
+  const stored = typeof localStorage !== "undefined" ? localStorage.getItem("aion.machine") : null;
+  return FLEET.find((m) => m.id === fromUrl) ?? FLEET.find((m) => m.id === stored) ?? FLEET[0];
+}
+
+export function rememberMachine(id: string): void {
+  try {
+    localStorage.setItem("aion.machine", id);
+  } catch {
+    // private mode: the choice lasts for this page only
+  }
+}
+
 const MAX_LOADED_RUNS = 12;
 
 export type Progress = (message: string) => void;
 
 /* ---------------- local (no host API) ---------------- */
 
-async function loadLocal(progress: Progress): Promise<{ data: WorkspaceData; client: AionClient }> {
-  progress("Compiling the machine specification…");
-  const specYaml = DEFAULT_SPEC_YAML;
+async function loadLocal(machine: FleetMachine, progress: Progress): Promise<{ data: WorkspaceData; client: AionClient }> {
+  progress(`Compiling ${machine.name}…`);
+  const specYaml = fleetSpecYaml(machine);
   const compile = await compileMachine(specYaml);
-  if (!compile.ok || !compile.spec || !compile.graph) throw new Error("The bundled machine specification failed to compile.");
+  if (!compile.ok || !compile.spec || !compile.graph) throw new Error(`The bundled specification of ${machine.id} failed to compile.`);
   const { spec, graph } = compile;
 
   progress("Simulating the demo runs in the browser…");
-  const run = (runId: string, label: string, scenarioId: string, faults: FaultWindow[]) =>
-    simulateRun({ runId, label, spec, graph, faults, scenarioId, startedAt: new Date().toISOString() });
-  const nominal = run("local-nominal", "Nominal aisle run", "nominal", []);
-  const imu = run("local-imu", "IMU stale", "imu_stale", [{ node: "imu", kind: "stale", startTick: 200, endTick: 260 }]);
-  const faulty = run("local-lidar", "LiDAR dropout", "lidar_dropout", [{ node: "lidar", kind: "dropout", startTick: 200, endTick: 300 }]);
+  const demo = demoFor(machine);
+  const run = (s: Scenario) =>
+    simulateRun({
+      runId: `local-${machine.id}-${s.id}`,
+      label: s.label,
+      spec,
+      graph,
+      faults: s.faults.map((f) => ({ ...f })),
+      scenarioId: s.id,
+      goalMm: machine.mission.goalMm,
+      maxTicks: machine.mission.maxTicks,
+      startedAt: new Date().toISOString(),
+    });
+  const nominal = run(demo.nominal);
+  const secondary = run(demo.secondary);
+  const faulty = run(demo.primary);
+  const forkPlan = demoFork(machine);
   const fork = simulateRun(
     forkOptions(faulty, spec, graph, {
-      runId: "local-lidar-f1",
-      label: "Fork: earlier LiDAR repair",
-      forkTick: DEMO_FORK_TICK,
-      faults: DEMO_FORK_FAULTS,
+      runId: `local-${machine.id}-${demo.primary.id}-f1`,
+      label: `Fork: earlier repair (${demo.primary.label})`,
+      forkTick: forkPlan.forkTick,
+      faults: forkPlan.faults,
       startedAt: new Date().toISOString(),
     }),
   );
@@ -72,11 +140,26 @@ async function loadLocal(progress: Progress): Promise<{ data: WorkspaceData; cli
     busy: false,
     activeRunId: null,
   };
-  const runs = [nominal, imu, faulty, fork];
-  const client = createLocalClient({ spec, graph, specYaml, runs, replays: new Map([[faulty.meta.runId, [replay]]]), runtime });
+  const runs = [nominal, secondary, faulty, fork];
+  const client = createLocalClient({ machine, spec, graph, specYaml, runs, replays: new Map([[faulty.meta.runId, [replay]]]), runtime });
   return {
     client,
-    data: { source: "local", specYaml, compile, runs, nominal, faulty, imu, fork, replay, runtime, loadedAt: new Date().toISOString() },
+    data: {
+      source: "local",
+      machine,
+      scenarios: scenariosFor(machine.id),
+      fleet: FLEET.map((m) => ({ machine: m, connected: null, specMatch: null })),
+      specYaml,
+      compile,
+      runs,
+      nominal,
+      faulty,
+      secondary,
+      fork,
+      replay,
+      runtime,
+      loadedAt: new Date().toISOString(),
+    },
   };
 }
 
@@ -91,9 +174,22 @@ function pickLatest(runs: RunSummaryView[], specHash: string, match: (meta: RunM
   return (preferLive ? done.find((r) => r.meta.mode === "LIVE_QNX") : undefined) ?? done[0];
 }
 
-async function loadLive(baseUrl: string, progress: Progress): Promise<{ data: WorkspaceData; client: AionClient }> {
-  const client = createLiveClient(baseUrl);
-  progress(`Connecting to the AION host at ${baseUrl}…`);
+async function fleetStatus(baseUrl: string): Promise<FleetEntry[]> {
+  try {
+    const res = await fetch(`${baseUrl.replace(/\/$/, "")}/machines`);
+    const body = (await res.json()) as { machines: { id: string; status: { connected: boolean; spec_match: boolean | null } }[] };
+    return FLEET.map((m) => {
+      const s = body.machines.find((x) => x.id === m.id)?.status;
+      return { machine: m, connected: s ? s.connected : null, specMatch: s ? s.spec_match : null };
+    });
+  } catch {
+    return FLEET.map((m) => ({ machine: m, connected: null, specMatch: null }));
+  }
+}
+
+async function loadLive(baseUrl: string, machine: FleetMachine, progress: Progress): Promise<{ data: WorkspaceData; client: AionClient }> {
+  const client = createLiveClient(baseUrl, machine.id);
+  progress(`Connecting to the AION host at ${baseUrl} for ${machine.name}…`);
   const served = await client.getGraph();
 
   // Compile the host's spec in the browser with the same engine; the hashes must agree.
@@ -135,12 +231,13 @@ async function loadLive(baseUrl: string, progress: Progress): Promise<{ data: Wo
     const started = await whenFree(() => client.startRun({ scenario, pace: "fast", backend }));
     return client.waitForRun(started.run_id);
   };
-  const roles: [key: "nominal" | "imu" | "faulty", scenario: string, label: string][] = [
-    ["nominal", "nominal", "Nominal aisle run"],
-    ["imu", "imu_stale", "IMU stale"],
-    ["faulty", "lidar_dropout", "LiDAR dropout"],
+  const demo = demoFor(machine);
+  const roles: [key: "nominal" | "secondary" | "faulty", scenario: string, label: string][] = [
+    ["nominal", demo.nominal.id, demo.nominal.label],
+    ["secondary", demo.secondary.id, demo.secondary.label],
+    ["faulty", demo.primary.id, demo.primary.label],
   ];
-  const chosen: Partial<Record<"nominal" | "imu" | "faulty" | "fork", MachineRun>> = {};
+  const chosen: Partial<Record<"nominal" | "secondary" | "faulty" | "fork", MachineRun>> = {};
   for (const [key, scenario, label] of roles) {
     const existing = pickLatest(summaries, specHash, (m) => m.scenarioId === scenario && !m.parentRunId, qnxUsable);
     if (existing && (existing.meta.mode === "LIVE_QNX" || !qnxUsable)) {
@@ -162,9 +259,10 @@ async function loadLive(baseUrl: string, progress: Progress): Promise<{ data: Wo
   const existingFork = pickLatest(summaries, specHash, (m) => m.parentRunId === faulty.meta.runId, false);
   if (existingFork) chosen.fork = (await client.getRun(existingFork.meta.runId)) ?? undefined;
   if (!chosen.fork) {
-    progress(`Forking run ${faulty.meta.runId} at tick ${DEMO_FORK_TICK} with an earlier LiDAR repair…`);
+    const plan = demoFork(machine);
+    progress(`Forking run ${faulty.meta.runId} at tick ${plan.forkTick} with an earlier repair…`);
     const started = await whenFree(() =>
-      client.fork(faulty.meta.runId, DEMO_FORK_TICK, DEMO_FORK_FAULTS, {
+      client.fork(faulty.meta.runId, plan.forkTick, plan.faults, {
         backend: faulty.meta.mode === "LIVE_QNX" && qnxUsable ? "qnx" : "simulated",
         pace: "fast",
       }),
@@ -182,7 +280,7 @@ async function loadLive(baseUrl: string, progress: Progress): Promise<{ data: Wo
   const replay = replays[replays.length - 1];
 
   progress("Loading recorded runs…");
-  const pinned = [chosen.nominal!, chosen.imu!, faulty, chosen.fork!];
+  const pinned = [chosen.nominal!, chosen.secondary!, faulty, chosen.fork!];
   const pinnedIds = new Set(pinned.map((r) => r.meta.runId));
   const others = summaries
     .filter((s) => s.metrics && s.meta.status !== "RUNNING" && s.meta.specHash === specHash && !pinnedIds.has(s.meta.runId))
@@ -193,12 +291,15 @@ async function loadLive(baseUrl: string, progress: Progress): Promise<{ data: Wo
     client,
     data: {
       source: "live",
+      machine,
+      scenarios: scenariosFor(machine.id),
+      fleet: await fleetStatus(baseUrl),
       specYaml: served.specYaml,
       compile,
       runs: [...pinned, ...extra],
       nominal: chosen.nominal!,
       faulty,
-      imu: chosen.imu!,
+      secondary: chosen.secondary!,
       fork: chosen.fork!,
       replay,
       runtime: await client.getRuntimeStatus(),
@@ -207,21 +308,31 @@ async function loadLive(baseUrl: string, progress: Progress): Promise<{ data: Wo
   };
 }
 
-let loading: Promise<{ data: WorkspaceData; client: AionClient }> | null = null;
+const loading = new Map<string, Promise<{ data: WorkspaceData; client: AionClient }>>();
 const listeners = new Set<Progress>();
 
 /**
- * Loads the workspace once per page. React StrictMode mounts effects twice in development; without
- * this, two loaders would race to record the same demo runs on the host.
+ * Loads one machine's workspace once per page. React StrictMode mounts effects twice in
+ * development; without this, two loaders would race to record the same demo runs on the host.
  */
-export function loadWorkspace(progress: Progress = () => undefined): Promise<{ data: WorkspaceData; client: AionClient }> {
+export function loadWorkspace(
+  machine: FleetMachine = FLEET[0],
+  progress: Progress = () => undefined,
+): Promise<{ data: WorkspaceData; client: AionClient }> {
   listeners.add(progress);
-  if (!loading) {
+  let pending = loading.get(machine.id);
+  if (!pending) {
     const report: Progress = (message) => listeners.forEach((l) => l(message));
-    loading = (AION_API_URL ? loadLive(AION_API_URL, report) : loadLocal(report)).catch((err) => {
-      loading = null; // allow a retry after a reload
+    pending = (AION_API_URL ? loadLive(AION_API_URL, machine, report) : loadLocal(machine, report)).catch((err) => {
+      loading.delete(machine.id); // allow a retry
       throw err;
     });
+    loading.set(machine.id, pending);
   }
-  return loading;
+  return pending;
+}
+
+/** Forgets a loaded workspace, so the next load reads the host again. */
+export function forgetWorkspace(id: string): void {
+  loading.delete(id);
 }

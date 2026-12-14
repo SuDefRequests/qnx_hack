@@ -223,7 +223,27 @@ Done (host model and QNX):
 - IPC stall on field_rover, ticks 100–129: 30 real `IPC_TIMEOUT` replies of 20.6–22.6 ms, then OK again, and the goal was reached.
 - Finding: SIGSTOPping the supervisor left the bridge REPLY-blocked past its TimerTimeout, because of `_NTO_CHF_UNBLOCK` (see contracts/wire.md). The host failed safe: zero command, run FAILED.
 
-Not done: Studio redesign and the three.js twins, a rerun of the official experiments on the 1.1.0 build, evidence write-up, team review of the STALL/RESUME protocol addition.
+Studio (2026-12-14):
+- Fleet switcher in the sidebar's Workspaces section. It uses `?machine=` or localStorage, keeps one cached workspace per machine, and shows a state dot from the host's `/machines` (online, spec mismatch, offline, or local).
+- three.js twins (react-three-fiber, in a lazy chunk), drawn procedurally rather than from imported assets:
+  - AMR in a racked warehouse.
+  - Six-axis arm with closed-form IK in a fenced cell with a light curtain.
+  - Rover on a heightfield with rocks.
+  - Quadcopter over a substation.
+- What the twins show comes from the run being viewed. Each component's colour is its availability bit at the shown tick; the pose is the recorded 1-D plant state mapped along the mission waypoints.
+  - Stopped rotors, a tripped light curtain and a person in the cell appear only when the policy mask says so.
+  - The RGB, depth and LiDAR panels are rendered from the twin scene. They are not sensor data.
+- Overview, Machine Builder, Compiler, Experiment Lab and Time Debugger are machine-aware. The gate name, mission, workspace and build paths come from the specification and `fleet.yaml`.
+- `AisleView` and `RobotRender` are removed. A 2D mission map shows the recorded trajectory, coloured by the law's decision at each tick.
+- Experiment Lab fault families: component failure, delayed messages (delay/jitter ticks), battery low (`depleted`), obstacle/safety trip (`triggered`), and IPC timeout (`ipc_stall`, live QNX only).
+  - A family is disabled, with the reason, when the machine has no component of the required class or QNX is not usable.
+- Browser-driven checks against the live QNX fleet (throwaway puppeteer script, not in the repo):
+  - field_rover battery depleted, ticks 200–300: 100 revoked ticks, 2000 ms stop; the fork stopped for 600 ms.
+  - warehouse_bot ipc_stall, ticks 200–300: 100 ticks without a valid reply; the fork recovered and reached the goal.
+  - quadcopter GPS latency 3±2 ticks: no revocation, because the lag stays within the GPS max age.
+  - No console errors on any of the six views for any of the four machines.
+
+Not done: a rerun of the official experiments on the 1.1.0 build, the evidence write-up, and team review of the STALL/RESUME protocol addition.
 
 ## Not done yet
 

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -15,13 +15,14 @@ import {
   XCircle,
 } from "lucide-react";
 import { useWorkspace } from "../app/WorkspaceProvider";
-import { AisleView } from "../components/AisleView";
 import { CapabilityPreview } from "../components/CapabilityPreview";
 import type { NodeStatus } from "../components/CapabilityGraph";
-import { RobotRender } from "../components/RobotRender";
+import { MissionMap } from "../components/twin/MissionMap";
+import { twinFrame } from "../components/twin/frame";
+import { KIND_COPY } from "../data/workspace";
 import { Chip, DataTable, PageHeader, Panel } from "../components/ui";
 import type { Column, ChipTone } from "../components/ui";
-import type { MachineRun } from "@aion/engine";
+import { poseAt, type MachineRun } from "@aion/engine";
 import {
   componentHealth,
   formatMm,
@@ -32,6 +33,8 @@ import {
   stateAt,
   runRef,
 } from "../lib/run";
+
+const TwinStage = lazy(() => import("../components/twin/TwinStage").then((m) => ({ default: m.TwinStage })));
 
 function runResult(run: MachineRun): { tone: ChipTone; label: string; icon: ReactNode } {
   if (run.metrics.goalReached && run.metrics.revokedTicks > 0)
@@ -74,7 +77,12 @@ export function Overview() {
   const output = outputAt(run, focusTick);
   const capabilities = graph.nodes.filter((n) => n.kind === "capability");
   const activeCaps = capabilities.filter((n) => nodeAvailable(run, graph, focusTick, n.id)).length;
-  const navigationUp = nodeAvailable(run, graph, focusTick, "navigation");
+  const machine = data.machine;
+  const gate = graph.law.gate;
+  const gateUp = nodeAvailable(run, graph, focusTick, gate);
+  const frame = twinFrame(run, graph, focusTick);
+  const pose = poseAt(machine.mission, state?.xMm ?? 0);
+  const segments = machine.mission.waypoints.length - 1;
 
   const statusOf = (nodeId: string): NodeStatus => {
     const node = graph.nodes.find((n) => n.id === nodeId);
@@ -124,7 +132,7 @@ export function Overview() {
     <div className="home">
       <PageHeader
         title="System Overview"
-        description={`One robot, one graph, one event stream. Every figure below is computed from the recorded demo runs of the warehouse robot${onQnx ? ", whose policy decisions came from the QNX guest" : ""}.`}
+        description={`One machine, one graph, one event stream. Every figure below is computed from the recorded demo runs of ${data.machine.name}${onQnx ? ", whose policy decisions came from the QNX guest" : ""}.`}
         actions={
           <>
             <Chip tone={qnxRuns > 0 ? "success" : "neutral"} icon={<Clock3 size={12} />}>
@@ -137,15 +145,15 @@ export function Overview() {
         }
       />
 
-      <section className="home-hero" aria-label="WarehouseBot summary">
+      <section className="home-hero" aria-label={`${machine.name} summary`}>
         <div className="home-hero-main">
           <div className="home-hero-title-row">
             <span className="home-hero-icon" aria-hidden="true">
               <Bot size={22} />
             </span>
             <div>
-              <h2 className="home-hero-name">WarehouseBot</h2>
-              <p className="home-hero-desc">Autonomous warehouse robot for material handling and intralogistics.</p>
+              <h2 className="home-hero-name">{machine.name}</h2>
+              <p className="home-hero-desc">{KIND_COPY[machine.kind].description}</p>
             </div>
           </div>
           <div className="home-hero-metrics">
@@ -173,7 +181,19 @@ export function Overview() {
           </div>
         </div>
         <div className="home-hero-art">
-          <RobotRender />
+          <Suspense fallback={<div className="twin3d twin3d-loading home-hero-twin">Loading 3D twin…</div>}>
+            <TwinStage
+              machine={machine}
+              xMm={frame.xMm}
+              vMmS={frame.vMmS}
+              ok={frame.ok}
+              status={frame.status}
+              showScan={false}
+              compact
+              className="home-hero-twin"
+              ariaLabel={`3D twin of ${machine.name} at tick ${focusTick} of run #${runRef(run.meta.runId)}: ${frame.action ?? "no reply"}`}
+            />
+          </Suspense>
         </div>
       </section>
 
@@ -181,22 +201,24 @@ export function Overview() {
         <Panel
           title="Robot status"
           subtitle={`Run #${runRef(run.meta.runId)} · recorded at tick ${focusTick}`}
-          actions={<Chip tone={navigationUp ? "success" : "danger"} icon={navigationUp ? <CheckCircle2 size={12} /> : <ShieldAlert size={12} />}>{navigationUp ? "Navigating" : "Navigation revoked"}</Chip>}
+          actions={<Chip tone={gateUp ? "success" : "danger"} icon={gateUp ? <CheckCircle2 size={12} /> : <ShieldAlert size={12} />}>{gateUp ? `${gate} granted` : `${gate} revoked`}</Chip>}
         >
           <div className="home-robot-status">
-            <div className="home-robot-status-art">
-              <RobotRender />
-            </div>
             <dl className="home-facts">
               <div className="home-fact">
                 <span className="home-fact-icon"><MapPin size={14} /></span>
                 <dt>Location</dt>
-                <dd>Aisle C-4 · {formatMm(state?.xMm ?? 0)}</dd>
+                <dd>Leg {pose.segment + 1}/{segments} · {formatMm(state?.xMm ?? 0)} along path</dd>
               </div>
               <div className="home-fact">
                 <span className="home-fact-icon"><ListChecks size={14} /></span>
                 <dt>Task</dt>
-                <dd>Aisle transport · #{runRef(run.meta.runId)}</dd>
+                <dd>{machine.mission.name} · #{runRef(run.meta.runId)}</dd>
+              </div>
+              <div className="home-fact">
+                <span className="home-fact-icon"><ShieldAlert size={14} /></span>
+                <dt>Law</dt>
+                <dd>{frame.action ?? "no reply"}</dd>
               </div>
               <div className="home-fact">
                 <span className="home-fact-icon"><Gauge size={14} /></span>
@@ -233,7 +255,7 @@ export function Overview() {
 
         <Panel
           title="Digital twin"
-          subtitle="Deterministic 1-D plant · simulated"
+          subtitle={`${machine.mission.name} · path ${formatMm(machine.mission.goalMm)}`}
           actions={
             <Link className="btn btn-ghost btn-sm" to="/twin">
               Open twin <ArrowUpRight size={12} aria-hidden="true" />
@@ -241,16 +263,10 @@ export function Overview() {
           }
         >
           <div className="home-twin">
-            <AisleView
-              xMm={state?.xMm ?? 0}
-              goalMm={run.meta.goalMm}
-              vMmS={state?.vMmS ?? 0}
-              lidarOk={nodeAvailable(run, graph, focusTick, "lidar")}
-              compact
-            />
+            <MissionMap machine={machine} run={run} graph={graph} tick={focusTick} />
             <div className="home-twin-meta">
-              <span>20 ms steps</span>
-              <span>Recorded run</span>
+              <span>20 ms steps · 1-D plant along the path</span>
+              <span>{onQnx ? "Recorded on QNX" : "Recorded run"}</span>
               <span>{formatMm(state?.xMm ?? 0)} / {formatMm(run.meta.goalMm)}</span>
             </div>
           </div>
@@ -306,7 +322,7 @@ export function Overview() {
                               left: `${((s.start - r.inputs[0].tick) / r.metrics.ticks) * 100}%`,
                               width: `${((s.end - s.start) / r.metrics.ticks) * 100}%`,
                             }}
-                            title={`Navigation revoked from tick ${s.start} to ${s.end}`}
+                            title={`${gate} revoked from tick ${s.start} to ${s.end}`}
                           />
                         ))}
                       </div>

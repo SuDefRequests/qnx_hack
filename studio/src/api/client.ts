@@ -1,4 +1,5 @@
 import { compileMachine, forkOptions, indexEvents, replayRun, scenarioById, simulateRun } from "@aion/engine";
+import type { FleetMachine } from "@aion/engine";
 import type {
   CompileResult,
   FaultWindow,
@@ -101,7 +102,14 @@ export interface AionClient {
   subscribeTelemetry(onMessage: (message: TelemetryMessage) => void, onConnection?: (open: boolean) => void): () => void;
 }
 
-const toWireFault = (f: FaultWindow) => ({ node: f.node, kind: f.kind, start_tick: f.startTick, end_tick: f.endTick });
+const toWireFault = (f: FaultWindow) => ({
+  node: f.node,
+  kind: f.kind,
+  start_tick: f.startTick,
+  end_tick: f.endTick,
+  ...(f.delayTicks !== undefined ? { delay_ticks: f.delayTicks } : {}),
+  ...(f.jitterTicks !== undefined ? { jitter_ticks: f.jitterTicks } : {}),
+});
 
 /* ============================================================
    Local client: the deterministic engine in the browser.
@@ -110,6 +118,7 @@ const toWireFault = (f: FaultWindow) => ({ node: f.node, kind: f.kind, start_tic
    ============================================================ */
 
 export interface LocalSeed {
+  machine: FleetMachine;
   spec: MachineSpec;
   graph: MachineGraph;
   specYaml: string;
@@ -153,7 +162,10 @@ export function createLocalClient(seed: LocalSeed): AionClient {
     },
 
     async startRun(request) {
-      const scenario = request.scenario ? scenarioById(request.scenario) : undefined;
+      if (request.faults?.some((f) => f.node === "runtime")) {
+        throw new ApiError(422, "ipc_stall acts on the QNX supervisor and needs backend qnx (no host API is configured)");
+      }
+      const scenario = request.scenario ? scenarioById(request.scenario, seed.machine.id) : undefined;
       if (request.scenario && !scenario && !request.faults) throw new ApiError(422, `unknown scenario "${request.scenario}"`);
       const faults = request.faults ?? scenario?.faults.map((f) => ({ ...f })) ?? [];
       return save(
@@ -163,7 +175,8 @@ export function createLocalClient(seed: LocalSeed): AionClient {
           spec: seed.spec,
           graph: seed.graph,
           faults,
-          maxTicks: request.max_ticks,
+          maxTicks: request.max_ticks ?? seed.machine.mission.maxTicks,
+          goalMm: seed.machine.mission.goalMm,
           seed: request.seed,
           scenarioId: request.faults ? null : (scenario?.id ?? null),
           startedAt: new Date().toISOString(),
@@ -331,13 +344,15 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     });
   });
 
-export function createLiveClient(baseUrl: string): AionClient {
+/** A client for one machine of the fleet: every route is under /machines/<id>/. */
+export function createLiveClient(baseUrl: string, machine?: string): AionClient {
   const base = baseUrl.replace(/\/$/, "");
+  const prefix = machine ? `/machines/${encodeURIComponent(machine)}` : "";
 
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
     let response: Response;
     try {
-      response = await fetch(base + path, { headers: { "Content-Type": "application/json" }, ...init });
+      response = await fetch(base + prefix + path, { headers: { "Content-Type": "application/json" }, ...init });
     } catch {
       throw new ApiError(0, `AION host API is not reachable at ${base}. Start it with "npm run serve".`);
     }
@@ -509,8 +524,10 @@ export function createLiveClient(baseUrl: string): AionClient {
         };
         socket.onmessage = (event) => {
           try {
-            const raw = JSON.parse(String(event.data)) as { type?: string; run_id?: string; seq?: number; payload?: unknown };
+            const raw = JSON.parse(String(event.data)) as { type?: string; run_id?: string; machine?: string; seq?: number; payload?: unknown };
             if (typeof raw.type !== "string" || typeof raw.seq !== "number") return;
+            // One socket carries every machine's frames; keep this machine's (and host-wide ones).
+            if (machine && raw.machine && raw.machine !== machine) return;
             onMessage({ type: raw.type, runId: raw.run_id ?? "", seq: raw.seq, payload: raw.payload });
           } catch {
             // The host owns framing; a frame that is not JSON is dropped.

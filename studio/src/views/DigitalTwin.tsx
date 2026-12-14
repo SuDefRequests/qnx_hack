@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Crosshair, Pause, Play, Radio, RotateCcw, Square, Zap } from "lucide-react";
-import { CORE_ONTOLOGY, failureModesFor, SCENARIOS } from "@aion/engine";
+import { CORE_ONTOLOGY, failureModesFor } from "@aion/engine";
 import { useWorkspace } from "../app/WorkspaceProvider";
 import type { LiveRun } from "../app/WorkspaceProvider";
-import { AisleView } from "../components/AisleView";
+import { twinFrame } from "../components/twin/frame";
+import { DEMO_SCENARIOS, KIND_COPY } from "../data/workspace";
+
+const TwinStage = lazy(() => import("../components/twin/TwinStage").then((m) => ({ default: m.TwinStage })));
+const SensorFeed = lazy(() => import("../components/twin/TwinStage").then((m) => ({ default: m.SensorFeed })));
+const LidarBev = lazy(() => import("../components/twin/TwinStage").then((m) => ({ default: m.LidarBev })));
+const TwinLegend = lazy(() => import("../components/twin/TwinStage").then((m) => ({ default: m.TwinLegend })));
 import { Badge, PageHeader, Panel, Segmented, StatusDot, KeyValue } from "../components/ui";
 import type { MachineRun } from "@aion/engine";
 import type { RunLike } from "../lib/run";
@@ -63,9 +69,11 @@ export function DigitalTwin() {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>("5");
   const [follow, setFollow] = useState(true);
-  const [scenario, setScenario] = useState("lidar_dropout");
-  const [faultNode, setFaultNode] = useState("lidar");
+  const machine = data.machine;
+  const [scenario, setScenario] = useState(DEMO_SCENARIOS[machine.id]?.primary ?? data.scenarios[0]?.id ?? "nominal");
+  const [faultNode, setFaultNode] = useState(graph.componentOrder[0]);
   const [faultKind, setFaultKind] = useState("dropout");
+  const [showScan, setShowScan] = useState(true);
   const [action, setAction] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const qnxUsable = client.mode === "live" && telemetryOpen && runtime.connected && runtime.specMatch !== false;
 
@@ -100,11 +108,13 @@ export function DigitalTwin() {
     }
   };
   const launch = () =>
-    act(() => startRun({ scenario, pace: "realtime", max_ticks: 600, backend: qnxUsable ? "qnx" : "simulated" }));
+    act(() => startRun({ scenario, pace: "realtime", max_ticks: machine.mission.maxTicks, backend: qnxUsable ? "qnx" : "simulated" }));
   const inject = () => {
     if (!live) return;
     const now = lastTick(live);
-    return act(() => injectFault(live.meta.runId, { node: faultNode, kind: faultKind, startTick: now + 10, endTick: now + 60 }));
+    // ipc_stall acts on the QNX supervisor itself (bridge STALL/RESUME), not on a component.
+    const fault = faultNode === "runtime" ? { node: "runtime", kind: "ipc_stall" } : { node: faultNode, kind: faultKind };
+    return act(() => injectFault(live.meta.runId, { ...fault, startTick: now + 10, endTick: now + 60 }));
   };
 
   useEffect(() => {
@@ -130,10 +140,6 @@ export function DigitalTwin() {
   const end = lastTick(run);
   const progress = end > start ? ((tick - start) / (end - start)) * 100 : 0;
 
-  const trail = useMemo(
-    () => run.states.filter((s) => s.tick <= tick && s.tick % 4 === 0).map((s) => s.xMm),
-    [run, tick],
-  );
 
   const components = graph.componentOrder.map((id) => {
     const node = graph.nodes.find((n) => n.id === id)!;
@@ -150,7 +156,10 @@ export function DigitalTwin() {
   const gateLost = commandAction === graph.law.onLoss.action;
   const limited = commandAction !== null && graph.law.degraded.some((d) => d.action === commandAction);
   const capabilities = graph.nodes.filter((n) => n.kind === "capability");
-  const lidar = components.find((c) => c.id === "lidar");
+  const frame = twinFrame(run, graph, tick);
+  const cameras = graph.nodes.filter((n) => n.kind === "component" && n.classes.includes("Camera"));
+  const hasLidar = graph.componentOrder.includes("lidar");
+  const lidarReason = frame.callouts.find((c) => c.id === "lidar")?.text;
   const recentEvents = eventsUpTo(run, tick).slice(-9).reverse();
   const transitions = eventsUpTo(run, tick)
     .filter((e) => e.type === "capability_revoked" || e.type === "capability_restored")
@@ -161,7 +170,7 @@ export function DigitalTwin() {
     <>
       <PageHeader
         title="Digital Twin"
-        description="Drive the simulated warehouse robot through a recorded run, or start a live run and watch every control decision arrive from the QNX guest. The plant is deterministic and simulated on the host; every readout comes from recorded or streamed states."
+        description={`${KIND_COPY[machine.kind].robot} · ${machine.workspace}. Replay a recorded run or start a live one and watch every control decision arrive from its QNX supervisor. The plant is deterministic and simulated on the host; the twin's pose and every status colour come from recorded or streamed states.`}
         actions={
           run.meta.mode === "LIVE_QNX" ? (
             <Badge tone="success">QNX guest policy · {isLive ? "live" : "recorded"} run</Badge>
@@ -196,14 +205,27 @@ export function DigitalTwin() {
                 {graph.componentOrder.map((id) => (
                   <option key={id} value={id}>{id}</option>
                 ))}
+                {live.meta.mode === "LIVE_QNX" && <option value="runtime">runtime (QNX IPC)</option>}
               </select>
-              <select className="select twin-live-select" value={faultKind} onChange={(e) => setFaultKind(e.target.value)} aria-label="Failure mode (from the component's ontology class)">
-                {faultModes.map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-              <button className="btn btn-sm" type="button" onClick={inject} disabled={action.busy} title={`Inject ${faultKind} into ${faultNode} from 10 ticks from now for 50 ticks (failure modes allowed by class ${faultClass})`}>
-                <Zap size={12} aria-hidden="true" /> Inject {faultKind}
+              {faultNode !== "runtime" && (
+                <select className="select twin-live-select" value={faultKind} onChange={(e) => setFaultKind(e.target.value)} aria-label="Failure mode (from the component's ontology class)">
+                  {faultModes.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              )}
+              <button
+                className="btn btn-sm"
+                type="button"
+                onClick={inject}
+                disabled={action.busy}
+                title={
+                  faultNode === "runtime"
+                    ? "Stall the QNX supervisor 10 ticks from now for 50 ticks: every MsgSend runs into the bridge's IPC timeout"
+                    : `Inject ${faultKind} into ${faultNode} from 10 ticks from now for 50 ticks (failure modes allowed by class ${faultClass})`
+                }
+              >
+                <Zap size={12} aria-hidden="true" /> Inject {faultNode === "runtime" ? "IPC stall" : faultKind}
               </button>
               <button className="btn btn-sm" type="button" onClick={() => act(() => stopRun(live.meta.runId))} disabled={action.busy}>
                 <Square size={12} aria-hidden="true" /> Stop
@@ -212,7 +234,7 @@ export function DigitalTwin() {
           ) : (
             <>
               <select className="select twin-live-select" value={scenario} onChange={(e) => setScenario(e.target.value)} aria-label="Scenario">
-                {SCENARIOS.map((s) => (
+                {data.scenarios.map((s) => (
                   <option key={s.id} value={s.id}>{s.label}</option>
                 ))}
               </select>
@@ -286,31 +308,64 @@ export function DigitalTwin() {
       <div className="twin-grid">
         <Panel
           className="twin-stage"
-          title="Warehouse A · Aisle C-4"
+          title={`${machine.workspace} · ${machine.mission.name}`}
           meta={`run #${runRef(run.meta.runId)} · ${run.meta.label} · 20 ms logical steps`}
           actions={
             <StatusDot
-              tone={!linkOk || gateLost ? "bad" : limited ? "warn" : "ok"}
+              tone={!linkOk || frame.status === "stopped" ? "bad" : limited ? "warn" : "ok"}
               label={
                 !linkOk
                   ? `Link ${output?.transportStatus.toLowerCase()}`
                   : gateLost
                     ? `${graph.law.gate} revoked`
-                    : limited
-                      ? `Speed limited · ${commandAction}`
-                      : "Navigating"
+                    : frame.status === "stopped"
+                      ? `Stopped · ${commandAction}`
+                      : limited
+                        ? `Speed limited · ${commandAction}`
+                        : "Nominal"
               }
             />
           }
           flush
         >
-          <AisleView
-            xMm={state?.xMm ?? 0}
-            goalMm={run.meta.goalMm}
-            vMmS={state?.vMmS ?? 0}
-            lidarOk={lidar?.available ?? false}
-            trail={trail}
-          />
+          <div className="twin3d-wrap">
+            <Suspense fallback={<div className="twin3d twin3d-loading">Loading 3D twin…</div>}>
+              <TwinStage
+                machine={machine}
+                xMm={frame.xMm}
+                vMmS={frame.vMmS}
+                ok={frame.ok}
+                status={frame.status}
+                callouts={frame.callouts}
+                follow={follow || playing}
+                showScan={showScan}
+                ariaLabel={`3D twin of ${machine.name} at tick ${tick}: ${formatMm(frame.xMm)} along the path, ${formatSpeed(frame.vMmS)}, ${frame.action ?? "no reply"}`}
+              />
+              <TwinLegend>
+                {hasLidar && (
+                  <label className="twin-legend-toggle">
+                    <input type="checkbox" checked={showScan} onChange={(e) => setShowScan(e.target.checked)} /> LiDAR scan
+                  </label>
+                )}
+              </TwinLegend>
+            </Suspense>
+            <div className="twin-overlay">
+              <div className="twin-hud">
+                <span className={`twin-hud-chip ${frame.status === "stopped" ? "is-bad" : frame.status === "limited" ? "is-warn" : "is-ok"}`}>
+                  <strong>{frame.action ?? (output ? output.transportStatus : "—")}</strong>
+                </span>
+                <span className="twin-hud-chip">
+                  tick <strong>{tick}</strong>
+                </span>
+                <span className="twin-hud-chip">
+                  <strong>{formatSpeed(frame.vMmS)}</strong>
+                </span>
+              </div>
+              <span className="twin-hud-chip" title="The twin's environment and sensor feeds are synthetic geometry; its pose and colours come from the run.">
+                pose from {run.meta.mode === "LIVE_QNX" ? "QNX-controlled" : "simulated"} plant state
+              </span>
+            </div>
+          </div>
           <div className="twin-readouts">
             <div><span className="ro-label">Position</span><span className="ro-value mono">{formatMm(state?.xMm ?? 0)}</span></div>
             <div><span className="ro-label">Velocity</span><span className="ro-value mono">{formatSpeed(state?.vMmS ?? 0)}</span></div>
@@ -346,13 +401,13 @@ export function DigitalTwin() {
                 </span>
               </div>
               <div className="twin-state-row">
-                <span className="ro-label">Navigation</span>
-                <StatusDot tone={nodeAvailable(run, graph, tick, "navigation") ? "ok" : "bad"} label={nodeAvailable(run, graph, tick, "navigation") ? "Available" : "Revoked"} />
+                <span className="ro-label">{graph.law.gate}</span>
+                <StatusDot tone={nodeAvailable(run, graph, tick, graph.law.gate) ? "ok" : "bad"} label={nodeAvailable(run, graph, tick, graph.law.gate) ? "Available" : "Revoked"} />
               </div>
               <div className="twin-state-row">
                 <span className="ro-label">Mission</span>
                 <span className="twin-mission">
-                  Aisle transport · {formatMm(state?.xMm ?? 0)} of {formatMm(run.meta.goalMm)}
+                  {machine.mission.name} · {formatMm(state?.xMm ?? 0)} of {formatMm(run.meta.goalMm)}
                 </span>
               </div>
               <div className="twin-state-row">
@@ -363,6 +418,40 @@ export function DigitalTwin() {
               </div>
             </div>
           </Panel>
+
+          {(cameras.length > 0 || hasLidar) && (
+            <Panel title="Sensor streams" meta="synthetic views of the twin; availability from the mask">
+              <Suspense fallback={<div className="hint">Loading…</div>}>
+                <div className="twin-feeds">
+                  {cameras.slice(0, 1).map((c) => (
+                    <SensorFeed
+                      key={`${c.id}-rgb`}
+                      machine={machine}
+                      xMm={frame.xMm}
+                      ok={frame.ok}
+                      kind="rgb"
+                      available={frame.ok[c.id] === true}
+                      reason={frame.callouts.find((x) => x.id === c.id)?.text}
+                      title={`${c.id} · RGB`}
+                    />
+                  ))}
+                  {cameras.slice(0, 1).map((c) => (
+                    <SensorFeed
+                      key={`${c.id}-depth`}
+                      machine={machine}
+                      xMm={frame.xMm}
+                      ok={frame.ok}
+                      kind="depth"
+                      available={frame.ok[c.id] === true}
+                      reason={frame.callouts.find((x) => x.id === c.id)?.text}
+                      title={`${c.id} · depth`}
+                    />
+                  ))}
+                  {hasLidar && <LidarBev machine={machine} xMm={frame.xMm} available={frame.ok.lidar === true} reason={lidarReason} />}
+                </div>
+              </Suspense>
+            </Panel>
+          )}
 
           <Panel title="Component health" meta="validity and sample age">
             <div className="health-list">

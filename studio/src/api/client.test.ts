@@ -78,7 +78,7 @@ describe("local workspace (no host API)", () => {
     expect(data.source).toBe("local");
     expect(data.runs.every((r) => r.meta.mode === "SIMULATED")).toBe(true);
     expect(data.runtime.connected).toBe(false);
-    expect(data.fork.meta.forkTick).toBe(150);
+    expect(data.fork.meta.forkTick).toBe(150); // warehouse_bot: lidar_dropout starts at 200
     expect(data.replay.mismatches).toBe(0);
 
     const started = await client.startRun({ faults: [{ node: "motor", kind: "unavailable", startTick: 100, endTick: 140 }], label: "m" });

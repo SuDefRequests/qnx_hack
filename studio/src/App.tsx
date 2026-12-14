@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Shell } from "./components/Shell";
 import { WorkspaceProvider } from "./app/WorkspaceProvider";
-import { loadWorkspace } from "./data/workspace";
+import { loadWorkspace, rememberMachine, selectedMachine } from "./data/workspace";
+import { FleetSwitchContext } from "./app/fleet";
+import { FLEET } from "@aion/engine";
 import type { WorkspaceData } from "./data/workspace";
 import type { AionClient } from "./api/client";
 
@@ -61,13 +63,26 @@ function page(element: ReactNode) {
 }
 
 export default function App() {
+  const [machineId, setMachineId] = useState(() => selectedMachine().id);
   const [loaded, setLoaded] = useState<{ data: WorkspaceData; client: AionClient } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState("Compiling the machine specification…");
 
+  const switchMachine = (id: string) => {
+    if (id === machineId || !FLEET.some((m) => m.id === id)) return;
+    rememberMachine(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("machine", id);
+    window.history.replaceState(null, "", url);
+    setLoaded(null);
+    setError(null);
+    setMachineId(id);
+  };
+
   useEffect(() => {
     let cancelled = false;
-    loadWorkspace((message) => {
+    const machine = FLEET.find((m) => m.id === machineId) ?? FLEET[0];
+    loadWorkspace(machine, (message) => {
       if (!cancelled) setProgress(message);
     })
       .then((workspace) => {
@@ -79,13 +94,14 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [machineId]);
 
   if (error) return <FatalError message={error} />;
   if (!loaded) return <BootScreen message={progress} />;
 
   return (
-    <WorkspaceProvider data={loaded.data} client={loaded.client}>
+    <FleetSwitchContext.Provider value={{ machineId, switchMachine }}>
+    <WorkspaceProvider key={machineId} data={loaded.data} client={loaded.client}>
       <BrowserRouter>
         <Routes>
           <Route element={<Shell />}>
@@ -100,5 +116,6 @@ export default function App() {
         </Routes>
       </BrowserRouter>
     </WorkspaceProvider>
+    </FleetSwitchContext.Provider>
   );
 }
